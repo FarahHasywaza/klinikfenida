@@ -1,0 +1,33 @@
+@import "tailwindcss";
+
+:root {
+  --background: #f7fafc;
+  --foreground: #142b3b;
+  --fenida-blue: #174b83;
+  --fenida-blue-dark: #123b5d;
+  --fenida-teal: #1686a8;
+  --fenida-yellow: #f4d51b;
+  --fenida-red: #df2727;
+}
+
+* { box-sizing: border-box; }
+html { min-height: 100%; scroll-behavior: smooth; }
+body {
+  min-height: 100vh;
+  margin: 0;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: Arial, Helvetica, sans-serif;
+}
+button, input, select, textarea { font: inherit; }
+button { cursor: pointer; }
+::selection { background: #dbeafe; color: #123b5d; }
+
+@media print {
+  @page { size: A4 landscape; margin: 12mm; }
+  html, body { min-height: auto !important; background: #ffffff !important; }
+  .no-print { display: none !important; }
+  .print-area { width: 100% !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; overflow: visible !important; }
+  table { width: 100% !important; font-size: 9pt !important; }
+  th, td { padding: 5px 7px !important; color: #111827 !important; }
+}
