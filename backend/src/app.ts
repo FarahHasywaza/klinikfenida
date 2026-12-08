@@ -10,8 +10,8 @@ type UserClaims = { id: number; name: string; username: string; role: Role; doct
 type AppEnv = { Variables: { user: UserClaims } };
 
 const app = new Hono<AppEnv>();
-const secret = new TextEncoder().encode(Bun.env.JWT_SECRET ?? "development-only-change-this-secret-32-chars");
-const allowedOrigin = Bun.env.CORS_ORIGIN ?? "http://localhost:3000";
+const secret = new TextEncoder().encode(process.env.JWT_SECRET ?? "development-only-change-this-secret-32-chars");
+const allowedOrigin = process.env.CORS_ORIGIN ?? "http://localhost:3000";
 
 app.use("*", logger());
 app.use("/api/*", cors({ origin: allowedOrigin, credentials: true, allowHeaders: ["Content-Type", "Authorization"], allowMethods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"] }));

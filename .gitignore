@@ -32,3 +32,10 @@ coverage/
 *.tsbuildinfo
 .DS_Store
 Thumbs.db
+
+/certs.pem
+/backend/src/app.ts.backup-before-vercel
+/klinik-fenida-schema.sql
+/klinik-fenida-vercel-update.zip
+/klinik-fenida-vercel-update/
+/klinik-fenida-data*.sql
