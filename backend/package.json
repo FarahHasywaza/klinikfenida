@@ -7,6 +7,7 @@
     "typecheck": "tsc --noEmit",
     "db:setup": "prisma migrate deploy --config prisma7.config.ts",
     "db:seed": "bun src/db/seed.ts",
+    "db:seed:dashboard": "bun src/db/seed-dashboard.ts",
     "db:prepare": "bun run db:generate && bun run db:setup && bun run db:seed",
     "db:generate": "prisma generate --config prisma7.config.ts",
     "db:migrate": "prisma migrate dev --config prisma7.config.ts",
