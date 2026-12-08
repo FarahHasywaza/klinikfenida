@@ -3,13 +3,17 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
+import { Dialog } from "radix-ui";
 import {
-  Activity, BadgeCheck, Banknote, CalendarDays, Check, CheckCircle2, ClipboardList,
-  Clock3, Download, FileBarChart2, FileHeart, FileText, HeartPulse, LayoutDashboard, LogOut,
-  Menu, Pill, Printer, Search, ShieldCheck, Stethoscope, Users, Wallet, X, Plus, RefreshCw,
+  Activity, CalendarDays, CheckCircle2, ClipboardList,
+  Clock3, Download, FileBarChart2, FileHeart, FileText, LayoutDashboard, LogOut,
+  Menu, Pill, Printer, Search, Stethoscope, Users, Wallet, X, RefreshCw,
   ChevronLeft, ChevronRight, Trash2,
 } from "lucide-react";
 import { apiFetch, apiPatch, apiPost, clearSession } from "@/lib/api-client";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { ActivityTrend } from "./activity-trend";
 
 type Role = "ADMIN" | "DOCTOR" | "MEDICAL_RECORDS" | "CLINIC_HEAD";
 type User = { id: number; name: string; username: string; role: Role; doctorId: number | null };
@@ -60,8 +64,6 @@ const nav: Record<Role, { id: View; label: string; icon: ReactNode }[]> = {
 };
 
 const field = "w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-700 outline-none focus:border-blue-400 focus:ring-4 focus:ring-blue-100";
-const buttonPrimary = "inline-flex items-center justify-center gap-2 rounded-xl bg-[#174b83] px-4 py-2.5 text-xs font-bold text-white transition hover:bg-[#103b69] disabled:opacity-50";
-const buttonSecondary = "inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-600 transition hover:border-blue-200 hover:text-blue-800";
 
 function currency(value: unknown) { return new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(Number(value ?? 0)); }
 function dateText(value: unknown) {
@@ -300,7 +302,7 @@ function StatusBadge({ value }: { value: unknown }) {
   return <span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-[10px] font-bold ring-1 ring-inset ${color}`}>{statusLabel(value)}</span>;
 }
 
-function Card({ children, className = "" }: { children: ReactNode; className?: string }) { return <section className={`rounded-2xl border border-slate-200 bg-white shadow-sm ${className}`}>{children}</section>; }
+function Card({ children, className = "" }: { children: ReactNode; className?: string }) { return <section className={`min-w-0 rounded-xl border border-slate-200 bg-white ${className}`}>{children}</section>; }
 function Heading({ eyebrow, title, description, action }: { eyebrow: string; title: string; description?: string; action?: ReactNode }) {
   return <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"><div><p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-blue-700">{eyebrow}</p><h2 className="mt-1 text-2xl font-black tracking-tight text-slate-900">{title}</h2>{description && <p className="mt-1.5 text-sm text-slate-500">{description}</p>}</div>{action}</div>;
 }
@@ -361,9 +363,9 @@ function DataTable({
                     <div className="flex flex-wrap items-center gap-1.5">
                       {renderActions?.(row)}
                       {onDeleteRow && (
-                        <button
+                        <Button
                           type="button"
-                          className="inline-flex items-center gap-1 rounded-lg border border-rose-200 px-2.5 py-2 text-[10px] font-bold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
+                          variant="destructive" size="xs" className="border-rose-200 bg-transparent hover:bg-rose-50"
                           onClick={() => {
                             const patientLabel = row.name ?? row.patientName ?? row.patientCode ?? "data ini";
                             if (window.confirm(`Arsipkan ${patientLabel}? Data tidak dihapus permanen dan riwayat medis harus tetap dipertahankan.`)) {
@@ -372,7 +374,7 @@ function DataTable({
                           }}
                         >
                           <Trash2 size={12}/> Hapus
-                        </button>
+                        </Button>
                       )}
                     </div>
                   </td>
@@ -387,24 +389,24 @@ function DataTable({
         <p className="text-xs text-slate-500">
           Menampilkan <strong className="text-slate-700">{firstVisible}–{lastVisible}</strong> dari <strong className="text-slate-700">{rows.length}</strong> data · Maksimal 10 data per halaman
         </p>
-        <div className="flex items-center gap-2">
-          <button
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
             type="button"
-            className={buttonSecondary}
+            variant="outline" size="sm"
             disabled={page <= 1}
             onClick={() => setPage((current) => Math.max(1, current - 1))}
           >
             <ChevronLeft size={14}/> Sebelumnya
-          </button>
+          </Button>
           <span className="whitespace-nowrap text-xs font-semibold text-slate-600">Halaman {page} dari {totalPages}</span>
-          <button
+          <Button
             type="button"
-            className={buttonSecondary}
+            variant="outline" size="sm"
             disabled={page >= totalPages}
             onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
           >
             Berikutnya <ChevronRight size={14}/>
-          </button>
+          </Button>
         </div>
       </div>
     </div>
@@ -412,7 +414,7 @@ function DataTable({
 }
 
 function Modal({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
-  return <div className="fixed inset-0 z-[80] flex items-center justify-center overflow-y-auto bg-slate-950/50 p-4"><div className="my-8 w-full max-w-2xl rounded-3xl bg-white p-6 shadow-2xl"><div className="mb-5 flex items-center justify-between"><h3 className="text-lg font-black text-slate-900">{title}</h3><button onClick={onClose} className="rounded-full p-2 text-slate-400 hover:bg-slate-100"><X size={18}/></button></div>{children}</div></div>;
+  return <div className="fixed inset-0 z-[80] flex items-center justify-center overflow-y-auto bg-slate-950/50 p-4"><div className="my-8 w-full max-w-2xl rounded-3xl bg-white p-6 shadow-2xl"><div className="mb-5 flex items-center justify-between"><h3 className="text-lg font-black text-slate-900">{title}</h3><Button onClick={onClose} variant="ghost" size="icon-sm" aria-label="Tutup dialog"><X aria-hidden="true"/></Button></div>{children}</div></div>;
 }
 
 export function DashboardApp({ role }: { role: Role }) {
@@ -607,15 +609,23 @@ export function DashboardApp({ role }: { role: Role }) {
   const menu = nav[role];
   const current = menu.find((item) => item.id === view);
   const title = current?.label ?? roleMeta[role].title;
-  const pageDate = new Intl.DateTimeFormat("id-ID", { dateStyle: "full", timeZone: "Asia/Jakarta" }).format(new Date());
 
-  return <div className="min-h-screen bg-[#f4f7fb] text-slate-800">
-    <aside className={`no-print fixed inset-y-0 left-0 z-50 flex w-[270px] flex-col bg-[#123b5d] text-white transition-transform lg:translate-x-0 ${mobileMenu ? "translate-x-0" : "-translate-x-full"}`}>
-      <div className="flex items-center gap-3 border-b border-white/10 px-6 py-5"><div className="grid h-11 w-11 place-items-center overflow-hidden rounded-xl bg-white p-1"><Image src="/images/logo-fenida.webp" alt="Logo Klinik Fenida" width={44} height={44} className="h-full w-full object-contain"/></div><div><p className="text-sm font-black tracking-wide">KLINIK FENIDA</p><p className="text-[10px] uppercase tracking-[0.18em] text-blue-200">Clinic information system</p></div><button onClick={() => setMobileMenu(false)} className="ml-auto rounded-lg p-1 text-blue-100 lg:hidden"><X size={19}/></button></div>
-      <div className="px-5 pb-3 pt-6"><p className="text-[10px] font-bold uppercase tracking-[0.2em] text-blue-200/70">Menu utama</p></div>
-      <nav className="flex-1 space-y-1 overflow-y-auto px-3">
+  const renderSidebar = (mobile = false) => (
+    <>
+      <div className="flex h-16 shrink-0 items-center gap-3 border-b border-slate-200 px-4">
+        <Image src="/images/logo-fenida.webp" alt="" width={32} height={32} className="size-8 shrink-0 object-contain"/>
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-slate-950">Klinik Fenida</p>
+          <p className="truncate text-xs text-slate-600">{roleMeta[role].title}</p>
+        </div>
+        {mobile && <Dialog.Close asChild>
+          <Button variant="ghost" size="icon-sm" aria-label="Tutup menu" className="ml-auto"><X aria-hidden="true"/></Button>
+        </Dialog.Close>}
+      </div>
+      <div className="px-5 pb-2 pt-5 text-xs font-medium text-slate-600">Menu utama</div>
+      <nav aria-label="Menu dashboard" className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 pb-3">
         {menu.map((item) => (
-          <button
+          <Button
             key={item.id}
             onClick={() => {
               setView(item.id);
@@ -631,30 +641,59 @@ export function DashboardApp({ role }: { role: Role }) {
                 void loadReport(reportForView[item.id]);
               }
             }}
-            className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm font-semibold transition ${view === item.id ? "bg-white text-[#174b83] shadow-lg shadow-slate-950/10" : "text-blue-100 hover:bg-white/10 hover:text-white"}`}
+            variant="ghost"
+            aria-current={view === item.id ? "page" : undefined}
+            className={cn("w-full justify-start gap-3 rounded-lg px-3 text-left", view === item.id && "bg-blue-50 font-semibold text-primary hover:bg-blue-50 hover:text-primary")}
           >
             {item.icon}{item.label}
-          </button>
+          </Button>
         ))}
       </nav>
-      <div className="border-t border-white/10 p-4"><div className="rounded-2xl bg-white/10 p-3"><p className="text-xs font-bold">{user?.name ?? "Pengguna Klinik"}</p><p className="mt-1 text-[10px] text-blue-200">{roleMeta[role].title}</p><button onClick={logout} className="mt-3 inline-flex items-center gap-2 text-xs font-bold text-amber-200 hover:text-white"><LogOut size={14}/> Keluar</button></div></div>
-    </aside>
-    {mobileMenu && <button aria-label="Tutup menu" onClick={() => setMobileMenu(false)} className="no-print fixed inset-0 z-40 bg-slate-950/40 lg:hidden"/>}
-    <div className="min-h-screen lg:pl-[270px]">
-      <header className="no-print sticky top-0 z-30 flex h-[76px] items-center justify-between border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-7"><div className="flex items-center gap-3"><button onClick={() => setMobileMenu(true)} className="rounded-xl border border-slate-200 p-2 text-slate-600 lg:hidden"><Menu size={18}/></button><div><p className="text-sm font-extrabold text-slate-900">{title}</p><p className="mt-0.5 hidden text-[11px] text-slate-400 sm:block">{roleMeta[role].subtitle}</p></div></div><div className="flex items-center gap-3"><span className="hidden text-xs text-slate-400 md:block">{pageDate}</span><button onClick={refresh} className="rounded-xl border border-slate-200 p-2.5 text-slate-500 hover:bg-slate-50" title="Muat ulang"><RefreshCw size={16}/></button><div className="hidden h-9 w-9 place-items-center rounded-full bg-blue-50 text-xs font-black text-[#174b83] sm:grid">{(user?.name ?? "KF").split(" ").map((v) => v[0]).slice(0, 2).join("")}</div></div></header>
-      <main className="mx-auto max-w-[1500px] px-4 py-7 sm:px-7 lg:px-9">
-        {error && <div role="alert" className="no-print mb-5 flex items-start justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"><span>{error}</span><button onClick={() => setError("")}><X size={16}/></button></div>}
-        {notice && <div className="no-print mb-5 flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700"><span className="flex items-center gap-2"><CheckCircle2 size={16}/>{notice}</span><button onClick={() => setNotice("")}><X size={16}/></button></div>}
+      <div className="border-t border-slate-200 p-3">
+        <Button onClick={logout} variant="ghost" className="w-full justify-start rounded-lg px-3"><LogOut aria-hidden="true"/> Keluar</Button>
+      </div>
+    </>
+  );
 
-        {view === "overview" && <Overview role={role} summary={summary} patients={patients} queues={queues} registrations={registrations} payments={payments} examinations={examinations} prescriptions={prescriptions} referrals={referrals} onNavigate={setView}/>}
+  return <Dialog.Root open={mobileMenu} onOpenChange={setMobileMenu}>
+    <div className="flex min-h-screen bg-slate-50 text-slate-800 print:block print:bg-white">
+      <aside className="no-print sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-slate-200 bg-white lg:flex">{renderSidebar()}</aside>
+      <Dialog.Portal>
+        <Dialog.Overlay className="no-print fixed inset-0 z-40 bg-slate-950/40"/>
+        <Dialog.Content aria-describedby={undefined} className="no-print fixed inset-y-0 left-0 z-50 flex w-72 max-w-[calc(100%-2rem)] flex-col border-r border-slate-200 bg-white">
+          <Dialog.Title className="sr-only">Menu dashboard Klinik Fenida</Dialog.Title>
+          {renderSidebar(true)}
+        </Dialog.Content>
+      </Dialog.Portal>
+      <div className="min-w-0 flex-1">
+        <header className="no-print sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-slate-200 bg-white px-4 sm:px-6">
+          <Dialog.Trigger asChild>
+            <Button variant="ghost" size="icon-sm" aria-label="Buka menu" className="shrink-0 lg:hidden"><Menu aria-hidden="true"/></Button>
+          </Dialog.Trigger>
+          <h1 className="min-w-0 truncate text-base font-semibold text-slate-950 sm:text-lg">{title}</h1>
+          <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-3">
+            <Button onClick={refresh} disabled={loading} variant="ghost" size="icon-sm" aria-label="Muat ulang data" title="Muat ulang data"><RefreshCw aria-hidden="true"/></Button>
+            {user && (
+              <div className="flex items-center gap-2">
+                <span aria-hidden="true" className="grid size-8 place-items-center rounded-full bg-blue-50 text-xs font-semibold text-primary">{user.name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("")}</span>
+                <span className="sr-only sm:not-sr-only sm:max-w-36 sm:truncate sm:text-sm sm:font-medium">{user.name}</span>
+              </div>
+            )}
+          </div>
+        </header>
+        <main className="mx-auto max-w-[1500px] p-4 sm:p-6">
+        {error && <div role="alert" className="no-print mb-5 flex items-start justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"><span>{error}</span><Button variant="ghost" size="icon-xs" aria-label="Tutup pemberitahuan" className="text-current" onClick={() => setError("")}><X aria-hidden="true"/></Button></div>}
+        {notice && <div className="no-print mb-5 flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700"><span className="flex items-center gap-2"><CheckCircle2 size={16}/>{notice}</span><Button variant="ghost" size="icon-xs" aria-label="Tutup pemberitahuan" className="text-current" onClick={() => setNotice("")}><X aria-hidden="true"/></Button></div>}
 
-        {view === "patients" && role === "ADMIN" && <><Heading eyebrow="Patient management" title="Data Pasien" description="Daftar pasien yang masuk melalui formulir pendaftaran online atau petugas." action={<div className="flex flex-wrap gap-2"><button className={buttonSecondary} onClick={() => window.print()}><Printer size={15}/> Cetak tabel</button><button className="inline-flex items-center justify-center gap-2 rounded-xl border border-rose-200 bg-white px-3.5 py-2.5 text-xs font-bold text-rose-700 hover:bg-rose-50 disabled:opacity-50" disabled={busy || !patients.length} onClick={() => void clearAdminTable("patients")}><Trash2 size={14}/> Clear All</button></div>}/><SearchBox value={search} onChange={setSearch} placeholder="Cari nama, kode pasien, atau telepon..."/><Card className="mt-4"><DataTable rows={filteredPatients} columns={[{key:"patientCode",label:"Kode pasien"},{key:"name",label:"Nama pasien",render:(r)=><span className="font-bold text-slate-800">{r.name}</span>},{key:"gender",label:"Jenis kelamin",render:(r)=>r.gender === "LAKI_LAKI" ? "Laki-laki" : "Perempuan"},{key:"age",label:"Umur"},{key:"phone",label:"Telepon"},{key:"address",label:"Alamat"},{key:"createdAt",label:"Terdaftar",render:(r)=>dateText(r.createdAt)}]} renderActions={(r)=><button className={buttonSecondary} onClick={()=>{setPatientEdit(r);setPatientForm({name:r.name,gender:r.gender,age:String(r.age),phone:r.phone,address:r.address});}}>Edit</button>} onDeleteRow={archivePatient}/></Card></>}
+        {view === "overview" && <Overview role={role} summary={summary} patients={patients} queues={queues} registrations={registrations} prescriptions={prescriptions} referrals={referrals} onNavigate={setView}/>}
 
-        {view === "registrations" && role === "ADMIN" && <><Heading eyebrow="Registration management" title="Pendaftaran Pasien" description="Periksa pendaftaran, dokter tujuan, keluhan, dan status pembiayaan." action={<div className="flex flex-wrap gap-2"><button className={buttonSecondary} onClick={() => window.print()}><Printer size={15}/> Cetak</button><button className="inline-flex items-center justify-center gap-2 rounded-xl border border-rose-200 bg-white px-3.5 py-2.5 text-xs font-bold text-rose-700 hover:bg-rose-50 disabled:opacity-50" disabled={busy || !registrations.length} onClick={() => void clearAdminTable("registrations")}><Trash2 size={14}/> Clear All</button></div>}/><SearchBox value={search} onChange={setSearch} placeholder="Cari pasien, kode pendaftaran, atau dokter..."/><Card className="mt-4"><DataTable rows={filteredRegistrations} columns={[{key:"registrationCode",label:"Kode daftar"},{key:"patientName",label:"Pasien",render:(r)=><span className="font-bold text-slate-800">{r.patientName}</span>},{key:"registrationDate",label:"Tanggal",render:(r)=>dateText(r.registrationDate)},{key:"doctorName",label:"Dokter"},{key:"complaint",label:"Keluhan"},{key:"payerType",label:"Pembiayaan"},{key:"queueNumber",label:"Antrean"},{key:"status",label:"Status",render:(r)=><StatusBadge value={r.status}/>}]} renderActions={(r)=><select className="rounded-lg border border-slate-200 px-2 py-1.5 text-[11px]" value={r.status} onChange={(e)=>act(()=>apiPatch(`/registrations/${r.id}/status`,{status:e.target.value}),"Status pendaftaran diperbarui.")}><option value="MENUNGGU">Menunggu</option><option value="DIKONFIRMASI">Dikonfirmasi</option><option value="DIBATALKAN">Dibatalkan</option></select>}/></Card></>}
+        {view === "patients" && role === "ADMIN" && <><Heading eyebrow="Patient management" title="Data Pasien" description="Daftar pasien yang masuk melalui formulir pendaftaran online atau petugas." action={<div className="flex flex-wrap gap-2"><Button variant="outline" size="sm" onClick={() => window.print()}><Printer aria-hidden="true"/> Cetak tabel</Button><Button variant="destructive" size="sm" className="border-rose-200 bg-white hover:bg-rose-50" disabled={busy || !patients.length} onClick={() => void clearAdminTable("patients")}><Trash2 aria-hidden="true"/> Clear All</Button></div>}/><SearchBox value={search} onChange={setSearch} placeholder="Cari nama, kode pasien, atau telepon..."/><Card className="mt-4"><DataTable rows={filteredPatients} columns={[{key:"patientCode",label:"Kode pasien"},{key:"name",label:"Nama pasien",render:(r)=><span className="font-bold text-slate-800">{r.name}</span>},{key:"gender",label:"Jenis kelamin",render:(r)=>r.gender === "LAKI_LAKI" ? "Laki-laki" : "Perempuan"},{key:"age",label:"Umur"},{key:"phone",label:"Telepon"},{key:"address",label:"Alamat"},{key:"createdAt",label:"Terdaftar",render:(r)=>dateText(r.createdAt)}]} renderActions={(r)=><Button variant="outline" size="sm" onClick={()=>{setPatientEdit(r);setPatientForm({name:r.name,gender:r.gender,age:String(r.age),phone:r.phone,address:r.address});}}>Edit</Button>} onDeleteRow={archivePatient}/></Card></>}
 
-        {view === "queues" && role === "ADMIN" && <><Heading eyebrow="Queue management" title="Antrean Pasien" description="Panggil, lewati, atau selesaikan antrean pasien." action={<div className="flex flex-wrap gap-2"><button className={buttonSecondary} onClick={() => window.print()}><Printer size={15}/> Cetak antrean</button><button className="inline-flex items-center justify-center gap-2 rounded-xl border border-rose-200 bg-white px-3.5 py-2.5 text-xs font-bold text-rose-700 hover:bg-rose-50 disabled:opacity-50" disabled={busy || !queues.length} onClick={() => void clearAdminTable("queues")}><Trash2 size={14}/> Clear All</button></div>}/><SearchBox value={search} onChange={setSearch} placeholder="Cari nomor antrean atau pasien..."/><Card className="mt-4"><DataTable rows={filteredQueues} columns={[{key:"queueNumber",label:"Nomor antrean",render:(r)=><span className="font-black text-[#174b83]">{r.queueNumber}</span>},{key:"queueDate",label:"Tanggal kunjungan",render:(r)=>dateText(r.queueDate)},{key:"patientName",label:"Nama pasien",render:(r)=><span className="font-bold text-slate-800">{r.patientName}</span>},{key:"doctorName",label:"Dokter"},{key:"age",label:"Umur"},{key:"complaint",label:"Keluhan"},{key:"status",label:"Status",render:(r)=><StatusBadge value={r.status}/>}]} renderActions={(r)=><div className="flex gap-1"><button disabled={busy || r.status === "SELESAI"} onClick={()=>act(()=>apiPatch(`/queues/${r.id}`,{status:"DIPANGGIL"}),"Pasien dipanggil.")} className="rounded-lg bg-blue-50 px-2 py-1.5 text-[10px] font-bold text-blue-700 disabled:opacity-40">Panggil</button><button disabled={busy || r.status === "SELESAI"} onClick={()=>act(()=>apiPatch(`/queues/${r.id}`,{status:"DILEWATI"}),"Antrean dilewati.")} className="rounded-lg bg-amber-50 px-2 py-1.5 text-[10px] font-bold text-amber-700 disabled:opacity-40">Lewati</button></div>}/></Card></>}
+        {view === "registrations" && role === "ADMIN" && <><Heading eyebrow="Registration management" title="Pendaftaran Pasien" description="Periksa pendaftaran, dokter tujuan, keluhan, dan status pembiayaan." action={<div className="flex flex-wrap gap-2"><Button variant="outline" size="sm" onClick={() => window.print()}><Printer aria-hidden="true"/> Cetak</Button><Button variant="destructive" size="sm" className="border-rose-200 bg-white hover:bg-rose-50" disabled={busy || !registrations.length} onClick={() => void clearAdminTable("registrations")}><Trash2 aria-hidden="true"/> Clear All</Button></div>}/><SearchBox value={search} onChange={setSearch} placeholder="Cari pasien, kode pendaftaran, atau dokter..."/><Card className="mt-4"><DataTable rows={filteredRegistrations} columns={[{key:"registrationCode",label:"Kode daftar"},{key:"patientName",label:"Pasien",render:(r)=><span className="font-bold text-slate-800">{r.patientName}</span>},{key:"registrationDate",label:"Tanggal",render:(r)=>dateText(r.registrationDate)},{key:"doctorName",label:"Dokter"},{key:"complaint",label:"Keluhan"},{key:"payerType",label:"Pembiayaan"},{key:"queueNumber",label:"Antrean"},{key:"status",label:"Status",render:(r)=><StatusBadge value={r.status}/>}]} renderActions={(r)=><select className="rounded-lg border border-slate-200 px-2 py-1.5 text-[11px]" value={r.status} onChange={(e)=>act(()=>apiPatch(`/registrations/${r.id}/status`,{status:e.target.value}),"Status pendaftaran diperbarui.")}><option value="MENUNGGU">Menunggu</option><option value="DIKONFIRMASI">Dikonfirmasi</option><option value="DIBATALKAN">Dibatalkan</option></select>}/></Card></>}
 
-        {view === "payments" && role === "ADMIN" && <><Heading eyebrow="Billing management" title="Pembayaran" description="Kelola nominal, metode, dan status pembayaran pasien." action={<div className="flex flex-wrap gap-2"><button className={buttonSecondary} onClick={() => window.print()}><Printer size={15}/> Cetak</button><button className="inline-flex items-center justify-center gap-2 rounded-xl border border-rose-200 bg-white px-3.5 py-2.5 text-xs font-bold text-rose-700 hover:bg-rose-50 disabled:opacity-50" disabled={busy || !payments.length} onClick={() => void clearAdminTable("payments")}><Trash2 size={14}/> Clear All</button></div>}/><Card><DataTable rows={payments} columns={[{key:"invoiceCode",label:"Invoice"},{key:"patientName",label:"Pasien",render:(r)=><span className="font-bold text-slate-800">{r.patientName}</span>},{key:"payerType",label:"Penjamin"},{key:"amount",label:"Nominal",render:(r)=>currency(r.amount)},{key:"method",label:"Metode"},{key:"status",label:"Status",render:(r)=><StatusBadge value={r.status}/>}]} renderActions={(r)=><div className="flex items-center gap-1"><input aria-label="Nominal pembayaran" className="w-24 rounded-lg border border-slate-200 px-2 py-1.5 text-[11px]" type="number" min="0" value={paymentDrafts[r.id]?.amount ?? String(r.amount ?? 0)} onChange={(e)=>setPaymentDrafts((old)=>({...old,[r.id]:{amount:e.target.value,method:old[r.id]?.method ?? r.method ?? "TUNAI"}}))}/><select aria-label="Metode pembayaran" className="max-w-24 rounded-lg border border-slate-200 px-1 py-1.5 text-[10px]" value={paymentDrafts[r.id]?.method ?? r.method ?? "TUNAI"} onChange={(e)=>setPaymentDrafts((old)=>({...old,[r.id]:{amount:old[r.id]?.amount ?? String(r.amount ?? 0),method:e.target.value}}))}><option value="TUNAI">Tunai</option><option value="TRANSFER">Transfer</option><option value="KARTU">Kartu</option><option value="BPJS">BPJS</option><option value="LAINNYA">Lainnya</option></select><button disabled={busy} className="rounded-lg bg-emerald-50 px-2 py-1.5 text-[10px] font-bold text-emerald-700" onClick={()=>{const draft=paymentDrafts[r.id]??{amount:String(r.amount??0),method:r.method??"TUNAI"};act(()=>apiPatch(`/payments/${r.id}`,{amount:Number(draft.amount),method:draft.method,status:"LUNAS"}),"Pembayaran ditandai lunas.");}}>Lunas</button><button disabled={busy} className="rounded-lg bg-blue-50 px-2 py-1.5 text-[10px] font-bold text-blue-700" onClick={()=>{const draft=paymentDrafts[r.id]??{amount:String(r.amount??0),method:r.method??"TUNAI"};act(()=>apiPatch("/payments/" + r.id,{amount:Number(draft.amount),method:draft.method,status:"DITANGGUNG_ASURANSI"}),"Pembayaran dicatat ditanggung asuransi.");}}>Asuransi</button></div>}/></Card></>}
+        {view === "queues" && role === "ADMIN" && <><Heading eyebrow="Queue management" title="Antrean Pasien" description="Panggil, lewati, atau selesaikan antrean pasien." action={<div className="flex flex-wrap gap-2"><Button variant="outline" size="sm" onClick={() => window.print()}><Printer aria-hidden="true"/> Cetak antrean</Button><Button variant="destructive" size="sm" className="border-rose-200 bg-white hover:bg-rose-50" disabled={busy || !queues.length} onClick={() => void clearAdminTable("queues")}><Trash2 aria-hidden="true"/> Clear All</Button></div>}/><SearchBox value={search} onChange={setSearch} placeholder="Cari nomor antrean atau pasien..."/><Card className="mt-4"><DataTable rows={filteredQueues} columns={[{key:"queueNumber",label:"Nomor antrean",render:(r)=><span className="font-black text-[#174b83]">{r.queueNumber}</span>},{key:"queueDate",label:"Tanggal kunjungan",render:(r)=>dateText(r.queueDate)},{key:"patientName",label:"Nama pasien",render:(r)=><span className="font-bold text-slate-800">{r.patientName}</span>},{key:"doctorName",label:"Dokter"},{key:"age",label:"Umur"},{key:"complaint",label:"Keluhan"},{key:"status",label:"Status",render:(r)=><StatusBadge value={r.status}/>}]} renderActions={(r)=><div className="flex gap-1"><Button disabled={busy || r.status === "SELESAI"} onClick={()=>act(()=>apiPatch(`/queues/${r.id}`,{status:"DIPANGGIL"}),"Pasien dipanggil.")} variant="secondary" size="xs" className="bg-blue-50 text-blue-700 border-transparent hover:bg-blue-100 disabled:opacity-40">Panggil</Button><Button disabled={busy || r.status === "SELESAI"} onClick={()=>act(()=>apiPatch(`/queues/${r.id}`,{status:"DILEWATI"}),"Antrean dilewati.")} variant="secondary" size="xs" className="bg-amber-50 text-amber-700 border-transparent hover:bg-amber-100 disabled:opacity-40">Lewati</Button></div>}/></Card></>}
+
+        {view === "payments" && role === "ADMIN" && <><Heading eyebrow="Billing management" title="Pembayaran" description="Kelola nominal, metode, dan status pembayaran pasien." action={<div className="flex flex-wrap gap-2"><Button variant="outline" size="sm" onClick={() => window.print()}><Printer aria-hidden="true"/> Cetak</Button><Button variant="destructive" size="sm" className="border-rose-200 bg-white hover:bg-rose-50" disabled={busy || !payments.length} onClick={() => void clearAdminTable("payments")}><Trash2 aria-hidden="true"/> Clear All</Button></div>}/><Card><DataTable rows={payments} columns={[{key:"invoiceCode",label:"Invoice"},{key:"patientName",label:"Pasien",render:(r)=><span className="font-bold text-slate-800">{r.patientName}</span>},{key:"payerType",label:"Penjamin"},{key:"amount",label:"Nominal",render:(r)=>currency(r.amount)},{key:"method",label:"Metode"},{key:"status",label:"Status",render:(r)=><StatusBadge value={r.status}/>}]} renderActions={(r)=><div className="flex items-center gap-1"><input aria-label="Nominal pembayaran" className="w-24 rounded-lg border border-slate-200 px-2 py-1.5 text-[11px]" type="number" min="0" value={paymentDrafts[r.id]?.amount ?? String(r.amount ?? 0)} onChange={(e)=>setPaymentDrafts((old)=>({...old,[r.id]:{amount:e.target.value,method:old[r.id]?.method ?? r.method ?? "TUNAI"}}))}/><select aria-label="Metode pembayaran" className="max-w-24 rounded-lg border border-slate-200 px-1 py-1.5 text-[10px]" value={paymentDrafts[r.id]?.method ?? r.method ?? "TUNAI"} onChange={(e)=>setPaymentDrafts((old)=>({...old,[r.id]:{amount:old[r.id]?.amount ?? String(r.amount ?? 0),method:e.target.value}}))}><option value="TUNAI">Tunai</option><option value="TRANSFER">Transfer</option><option value="KARTU">Kartu</option><option value="BPJS">BPJS</option><option value="LAINNYA">Lainnya</option></select><Button disabled={busy} variant="secondary" size="xs" className="bg-emerald-50 text-emerald-700 border-transparent hover:bg-emerald-100" onClick={()=>{const draft=paymentDrafts[r.id]??{amount:String(r.amount??0),method:r.method??"TUNAI"};act(()=>apiPatch(`/payments/${r.id}`,{amount:Number(draft.amount),method:draft.method,status:"LUNAS"}),"Pembayaran ditandai lunas.");}}>Lunas</Button><Button disabled={busy} variant="secondary" size="xs" className="bg-blue-50 text-blue-700 border-transparent hover:bg-blue-100" onClick={()=>{const draft=paymentDrafts[r.id]??{amount:String(r.amount??0),method:r.method??"TUNAI"};act(()=>apiPatch("/payments/" + r.id,{amount:Number(draft.amount),method:draft.method,status:"DITANGGUNG_ASURANSI"}),"Pembayaran dicatat ditanggung asuransi.");}}>Asuransi</Button></div>}/></Card></>}
 
         {view === "doctors" && role === "ADMIN" && <><Heading eyebrow="Medical staff" title="Data Dokter" description="Informasi dokter dan jadwal praktik yang terdaftar di sistem."/><Card><DataTable rows={doctors} columns={[{key:"name",label:"Nama dokter",render:(r)=><span className="font-bold text-slate-800">{r.name}</span>},{key:"specialty",label:"Spesialisasi"},{key:"consultationFee",label:"Tarif tercatat",render:(r)=>currency(r.consultationFee)},{key:"schedules",label:"Jadwal",render:(r)=>(r.schedules??[]).map((s:AnyRow)=>`${["","Sen","Sel","Rab","Kam","Jum","Sab","Min"][s.weekday]} ${s.startTime}-${s.endTime}`).join(" · ") || "Belum diatur"},{key:"isActive",label:"Status",render:(r)=><StatusBadge value={r.isActive ? "AKTIF" : "NONAKTIF"}/>} ]}/></Card></>}
 
@@ -703,9 +742,9 @@ export function DashboardApp({ role }: { role: Role }) {
                     return <span className="text-[10px] font-semibold text-slate-400">Bukan dokter tujuan</span>;
                   }
                   return (
-                    <button disabled={busy || alreadyFinished} onClick={() => setExamTarget(row)} className={buttonPrimary}>
+                    <Button disabled={busy || alreadyFinished} onClick={() => setExamTarget(row)}>
                       {alreadyFinished ? "Selesai" : "Periksa"}
-                    </button>
+                    </Button>
                   );
                 }}
               />
@@ -713,7 +752,7 @@ export function DashboardApp({ role }: { role: Role }) {
           </>
         )}
 
-        {view === "examinations" && role === "DOCTOR" && <><Heading eyebrow="Clinical workflow" title="Pemeriksaan" description="Catatan pemeriksaan yang sudah disimpan." action={<button className={buttonSecondary} onClick={()=>window.print()}><Printer size={15}/> Cetak</button>}/><Card><DataTable rows={examinations} columns={[{key:"patientCode",label:"Kode pasien"},{key:"patientName",label:"Pasien",render:(r)=><span className="font-bold text-slate-800">{r.patientName}</span>},{key:"examinationDate",label:"Tanggal",render:(r)=>dateText(r.examinationDate)},{key:"diagnosis",label:"Diagnosis"},{key:"action",label:"Tindakan"},{key:"therapy",label:"Terapi"}]}/></Card></>}
+        {view === "examinations" && role === "DOCTOR" && <><Heading eyebrow="Clinical workflow" title="Pemeriksaan" description="Catatan pemeriksaan yang sudah disimpan." action={<Button variant="outline" size="sm" onClick={()=>window.print()}><Printer aria-hidden="true"/> Cetak</Button>}/><Card><DataTable rows={examinations} columns={[{key:"patientCode",label:"Kode pasien"},{key:"patientName",label:"Pasien",render:(r)=><span className="font-bold text-slate-800">{r.patientName}</span>},{key:"examinationDate",label:"Tanggal",render:(r)=>dateText(r.examinationDate)},{key:"diagnosis",label:"Diagnosis"},{key:"action",label:"Tindakan"},{key:"therapy",label:"Terapi"}]}/></Card></>}
 
         {view === "prescriptions" && (role === "DOCTOR" || role === "MEDICAL_RECORDS") && (
           <>
@@ -722,9 +761,9 @@ export function DashboardApp({ role }: { role: Role }) {
               title="Resep Obat"
               description="Seluruh resep yang dicatat dokter ditampilkan dalam satu tabel."
               action={
-                <button className={buttonSecondary} onClick={() => window.print()}>
+                <Button variant="outline" size="sm" onClick={() => window.print()}>
                   <Printer size={15}/> Cetak daftar
-                </button>
+                </Button>
               }
             />
             <PrescriptionTable
@@ -734,7 +773,7 @@ export function DashboardApp({ role }: { role: Role }) {
           </>
         )}
 
-        {view === "referrals" && (role === "DOCTOR" || role === "MEDICAL_RECORDS") && <><Heading eyebrow="Referral" title="Surat Rujukan" description="Surat rujukan yang telah diterbitkan."/><Card><DataTable rows={referrals} columns={[{key:"patientName",label:"Pasien",render:(r)=><span className="font-bold text-slate-800">{r.patientName}</span>},{key:"patientCode",label:"Kode pasien"},{key:"destination",label:"Fasilitas tujuan"},{key:"reason",label:"Alasan"},{key:"diagnosis",label:"Diagnosis"},{key:"status",label:"Status",render:(r)=><StatusBadge value={r.status}/>}]} renderActions={(r)=> <button className={buttonSecondary} onClick={()=>printReferralLetter(r)}><Printer size={14}/> Cetak surat</button>}/></Card></>}
+        {view === "referrals" && (role === "DOCTOR" || role === "MEDICAL_RECORDS") && <><Heading eyebrow="Referral" title="Surat Rujukan" description="Surat rujukan yang telah diterbitkan."/><Card><DataTable rows={referrals} columns={[{key:"patientName",label:"Pasien",render:(r)=><span className="font-bold text-slate-800">{r.patientName}</span>},{key:"patientCode",label:"Kode pasien"},{key:"destination",label:"Fasilitas tujuan"},{key:"reason",label:"Alasan"},{key:"diagnosis",label:"Diagnosis"},{key:"status",label:"Status",render:(r)=><StatusBadge value={r.status}/>}]} renderActions={(r)=> <Button variant="outline" size="sm" onClick={()=>printReferralLetter(r)}><Printer aria-hidden="true"/> Cetak surat</Button>}/></Card></>}
 
         {view === "history" && role === "DOCTOR" && <><Heading eyebrow="Medical history" title="Riwayat Pemeriksaan" description="Riwayat diagnosis, hasil pemeriksaan, tindakan, dan terapi."/><Card><DataTable rows={examinations} columns={[{key:"patientName",label:"Pasien"},{key:"patientCode",label:"Kode pasien"},{key:"examinationDate",label:"Tanggal",render:(r)=>dateText(r.examinationDate)},{key:"result",label:"Hasil pemeriksaan"},{key:"diagnosis",label:"Diagnosis"},{key:"action",label:"Tindakan"},{key:"therapy",label:"Terapi"}]}/></Card></>}
 
@@ -750,38 +789,44 @@ export function DashboardApp({ role }: { role: Role }) {
       </main>
     </div>
 
-    {patientEdit && role === "ADMIN" && <Modal title={`Edit data pasien · ${patientEdit.patientCode}`} onClose={()=>setPatientEdit(null)}><form onSubmit={(event)=>{event.preventDefault();act(()=>apiPatch(`/patients/${patientEdit.id}`,{...patientForm,age:Number(patientForm.age)}),"Data pasien berhasil diperbarui.").then(()=>setPatientEdit(null));}} className="space-y-4"><Field label="Nama lengkap"><input required className={field} value={patientForm.name} onChange={(e)=>setPatientForm((s)=>({...s,name:e.target.value}))}/></Field><div className="grid gap-3 sm:grid-cols-2"><Field label="Jenis kelamin"><select className={field} value={patientForm.gender} onChange={(e)=>setPatientForm((s)=>({...s,gender:e.target.value}))}><option value="PEREMPUAN">Perempuan</option><option value="LAKI_LAKI">Laki-laki</option></select></Field><Field label="Umur"><input required type="number" min="0" max="120" className={field} value={patientForm.age} onChange={(e)=>setPatientForm((s)=>({...s,age:e.target.value}))}/></Field></div><Field label="Nomor telepon"><input required className={field} value={patientForm.phone} onChange={(e)=>setPatientForm((s)=>({...s,phone:e.target.value}))}/></Field><Field label="Alamat"><textarea required className={`${field} min-h-20`} value={patientForm.address} onChange={(e)=>setPatientForm((s)=>({...s,address:e.target.value}))}/></Field><div className="flex justify-end gap-2"><button type="button" className={buttonSecondary} onClick={()=>setPatientEdit(null)}>Batal</button><button className={buttonPrimary} disabled={busy}>Simpan perubahan</button></div></form></Modal>}
-    {examTarget && role === "DOCTOR" && <Modal title={`Pemeriksaan · ${examTarget.patientName}`} onClose={()=>setExamTarget(null)}><form onSubmit={submitExamination} className="max-h-[75vh] space-y-4 overflow-y-auto pr-1"><div className="rounded-xl bg-blue-50 p-3 text-xs leading-6 text-blue-900"><strong>{examTarget.queueNumber}</strong> · {examTarget.patientName} · {examTarget.age} tahun<br/>Keluhan: {examTarget.complaint}</div><Field label="Hasil pemeriksaan *"><textarea required className={`${field} min-h-20`} value={examForm.result} onChange={(e)=>setExamForm((s)=>({...s,result:e.target.value}))}/></Field><Field label="Diagnosis *"><textarea required className={`${field} min-h-16`} value={examForm.diagnosis} onChange={(e)=>setExamForm((s)=>({...s,diagnosis:e.target.value}))}/></Field><Field label="Tindakan medis *"><textarea required className={`${field} min-h-16`} value={examForm.action} onChange={(e)=>setExamForm((s)=>({...s,action:e.target.value}))}/></Field><Field label="Terapi / rencana tindak lanjut"><textarea className={`${field} min-h-16`} value={examForm.therapy} onChange={(e)=>setExamForm((s)=>({...s,therapy:e.target.value}))}/></Field><div className="rounded-2xl border border-slate-200 p-4"><h4 className="font-extrabold text-slate-900">Resep obat (opsional)</h4><p className="mt-1 text-xs text-slate-500">Isi bila dokter memutuskan memberikan resep.</p><div className="mt-3 grid gap-3 sm:grid-cols-2"><Field label="Nama obat"><input className={field} value={examForm.drugName} onChange={(e)=>setExamForm((s)=>({...s,drugName:e.target.value}))}/></Field><Field label="Dosis"><input className={field} value={examForm.dose} onChange={(e)=>setExamForm((s)=>({...s,dose:e.target.value}))}/></Field><Field label="Frekuensi"><input className={field} placeholder="Contoh: sesuai instruksi dokter" value={examForm.frequency} onChange={(e)=>setExamForm((s)=>({...s,frequency:e.target.value}))}/></Field><Field label="Durasi"><input className={field} value={examForm.duration} onChange={(e)=>setExamForm((s)=>({...s,duration:e.target.value}))}/></Field><Field label="Jumlah"><input className={field} value={examForm.quantity} onChange={(e)=>setExamForm((s)=>({...s,quantity:e.target.value}))}/></Field><Field label="Aturan tambahan"><input className={field} value={examForm.instructions} onChange={(e)=>setExamForm((s)=>({...s,instructions:e.target.value}))}/></Field></div><Field label="Catatan resep"><textarea className={`${field} mt-2 min-h-16`} value={examForm.prescriptionNotes} onChange={(e)=>setExamForm((s)=>({...s,prescriptionNotes:e.target.value}))}/></Field></div><div className="rounded-2xl border border-slate-200 p-4"><h4 className="font-extrabold text-slate-900">Surat rujukan (opsional)</h4><div className="mt-3 grid gap-3"><Field label="Fasilitas tujuan"><input className={field} value={examForm.referralDestination} onChange={(e)=>setExamForm((s)=>({...s,referralDestination:e.target.value}))}/></Field><Field label="Alasan rujukan"><textarea className={`${field} min-h-16`} value={examForm.referralReason} onChange={(e)=>setExamForm((s)=>({...s,referralReason:e.target.value}))}/></Field><Field label="Catatan rujukan"><textarea className={`${field} min-h-16`} value={examForm.referralNotes} onChange={(e)=>setExamForm((s)=>({...s,referralNotes:e.target.value}))}/></Field></div></div><div className="flex justify-end gap-2 border-t border-slate-100 pt-4"><button type="button" onClick={()=>setExamTarget(null)} className={buttonSecondary}>Batal</button><button disabled={busy} className={buttonPrimary}>{busy ? "Menyimpan..." : "Simpan pemeriksaan"}</button></div></form></Modal>}
-  </div>;
+    {patientEdit && role === "ADMIN" && <Modal title={`Edit data pasien · ${patientEdit.patientCode}`} onClose={()=>setPatientEdit(null)}><form onSubmit={(event)=>{event.preventDefault();act(()=>apiPatch(`/patients/${patientEdit.id}`,{...patientForm,age:Number(patientForm.age)}),"Data pasien berhasil diperbarui.").then(()=>setPatientEdit(null));}} className="space-y-4"><Field label="Nama lengkap"><input required className={field} value={patientForm.name} onChange={(e)=>setPatientForm((s)=>({...s,name:e.target.value}))}/></Field><div className="grid gap-3 sm:grid-cols-2"><Field label="Jenis kelamin"><select className={field} value={patientForm.gender} onChange={(e)=>setPatientForm((s)=>({...s,gender:e.target.value}))}><option value="PEREMPUAN">Perempuan</option><option value="LAKI_LAKI">Laki-laki</option></select></Field><Field label="Umur"><input required type="number" min="0" max="120" className={field} value={patientForm.age} onChange={(e)=>setPatientForm((s)=>({...s,age:e.target.value}))}/></Field></div><Field label="Nomor telepon"><input required className={field} value={patientForm.phone} onChange={(e)=>setPatientForm((s)=>({...s,phone:e.target.value}))}/></Field><Field label="Alamat"><textarea required className={`${field} min-h-20`} value={patientForm.address} onChange={(e)=>setPatientForm((s)=>({...s,address:e.target.value}))}/></Field><div className="flex justify-end gap-2"><Button type="button" variant="outline" size="sm" onClick={()=>setPatientEdit(null)}>Batal</Button><Button type="submit" disabled={busy}>Simpan perubahan</Button></div></form></Modal>}
+    {examTarget && role === "DOCTOR" && <Modal title={`Pemeriksaan · ${examTarget.patientName}`} onClose={()=>setExamTarget(null)}><form onSubmit={submitExamination} className="max-h-[75vh] space-y-4 overflow-y-auto pr-1"><div className="rounded-xl bg-blue-50 p-3 text-xs leading-6 text-blue-900"><strong>{examTarget.queueNumber}</strong> · {examTarget.patientName} · {examTarget.age} tahun<br/>Keluhan: {examTarget.complaint}</div><Field label="Hasil pemeriksaan *"><textarea required className={`${field} min-h-20`} value={examForm.result} onChange={(e)=>setExamForm((s)=>({...s,result:e.target.value}))}/></Field><Field label="Diagnosis *"><textarea required className={`${field} min-h-16`} value={examForm.diagnosis} onChange={(e)=>setExamForm((s)=>({...s,diagnosis:e.target.value}))}/></Field><Field label="Tindakan medis *"><textarea required className={`${field} min-h-16`} value={examForm.action} onChange={(e)=>setExamForm((s)=>({...s,action:e.target.value}))}/></Field><Field label="Terapi / rencana tindak lanjut"><textarea className={`${field} min-h-16`} value={examForm.therapy} onChange={(e)=>setExamForm((s)=>({...s,therapy:e.target.value}))}/></Field><div className="rounded-2xl border border-slate-200 p-4"><h4 className="font-extrabold text-slate-900">Resep obat (opsional)</h4><p className="mt-1 text-xs text-slate-500">Isi bila dokter memutuskan memberikan resep.</p><div className="mt-3 grid gap-3 sm:grid-cols-2"><Field label="Nama obat"><input className={field} value={examForm.drugName} onChange={(e)=>setExamForm((s)=>({...s,drugName:e.target.value}))}/></Field><Field label="Dosis"><input className={field} value={examForm.dose} onChange={(e)=>setExamForm((s)=>({...s,dose:e.target.value}))}/></Field><Field label="Frekuensi"><input className={field} placeholder="Contoh: sesuai instruksi dokter" value={examForm.frequency} onChange={(e)=>setExamForm((s)=>({...s,frequency:e.target.value}))}/></Field><Field label="Durasi"><input className={field} value={examForm.duration} onChange={(e)=>setExamForm((s)=>({...s,duration:e.target.value}))}/></Field><Field label="Jumlah"><input className={field} value={examForm.quantity} onChange={(e)=>setExamForm((s)=>({...s,quantity:e.target.value}))}/></Field><Field label="Aturan tambahan"><input className={field} value={examForm.instructions} onChange={(e)=>setExamForm((s)=>({...s,instructions:e.target.value}))}/></Field></div><Field label="Catatan resep"><textarea className={`${field} mt-2 min-h-16`} value={examForm.prescriptionNotes} onChange={(e)=>setExamForm((s)=>({...s,prescriptionNotes:e.target.value}))}/></Field></div><div className="rounded-2xl border border-slate-200 p-4"><h4 className="font-extrabold text-slate-900">Surat rujukan (opsional)</h4><div className="mt-3 grid gap-3"><Field label="Fasilitas tujuan"><input className={field} value={examForm.referralDestination} onChange={(e)=>setExamForm((s)=>({...s,referralDestination:e.target.value}))}/></Field><Field label="Alasan rujukan"><textarea className={`${field} min-h-16`} value={examForm.referralReason} onChange={(e)=>setExamForm((s)=>({...s,referralReason:e.target.value}))}/></Field><Field label="Catatan rujukan"><textarea className={`${field} min-h-16`} value={examForm.referralNotes} onChange={(e)=>setExamForm((s)=>({...s,referralNotes:e.target.value}))}/></Field></div></div><div className="flex justify-end gap-2 border-t border-slate-100 pt-4"><Button type="button" onClick={()=>setExamTarget(null)} variant="outline" size="sm">Batal</Button><Button type="submit" disabled={busy}>{busy ? "Menyimpan..." : "Simpan pemeriksaan"}</Button></div></form></Modal>}
+    </div>
+  </Dialog.Root>;
 }
 
 function Field({ label, children }: { label: string; children: ReactNode }) { return <label className="block text-xs font-bold text-slate-600">{label}<div className="mt-2">{children}</div></label>; }
 function SearchBox({ value, onChange, placeholder }: { value: string; onChange: (value: string) => void; placeholder: string }) { return <div className="relative max-w-md"><Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16}/><input className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm outline-none focus:border-blue-400 focus:ring-4 focus:ring-blue-100" value={value} onChange={(e)=>onChange(e.target.value)} placeholder={placeholder}/></div>; }
 
-function Overview({ role, summary, patients, queues, registrations, payments, examinations, prescriptions, referrals, onNavigate }: {
+function Overview({ role, summary, patients, queues, registrations, prescriptions, referrals, onNavigate }: {
   role: Role;
   summary: AnyRow;
   patients: AnyRow[];
   queues: AnyRow[];
   registrations: AnyRow[];
-  payments: AnyRow[];
-  examinations: AnyRow[];
   prescriptions: AnyRow[];
   referrals: AnyRow[];
   onNavigate: (view: string) => void;
 }) {
-  // Dokter dan petugas rekam medis tidak menampilkan kartu ringkasan.
-  const cards = role === "DOCTOR" || role === "MEDICAL_RECORDS"
-    ? []
-    : role === "CLINIC_HEAD"
-      ? [
-          { label: "Total pasien", value: summary.patients ?? patients.length, icon: Users, color: "text-blue-700 bg-blue-50" },
-          { label: "Pembayaran hari ini", value: currency(summary.paidToday), icon: Wallet, color: "text-violet-700 bg-violet-50" },
-        ]
-      : [
-          { label: "Total pasien", value: summary.patients ?? patients.length, icon: Users, color: "text-blue-700 bg-blue-50" },
-          { label: "Pembayaran hari ini", value: currency(summary.paidToday), icon: Wallet, color: "text-violet-700 bg-violet-50" },
-        ];
+  const showOperations = role === "ADMIN" || role === "CLINIC_HEAD";
+  const cards = showOperations ? [
+    { label: "Total pasien", value: summary.patients ?? patients.length, hint: "Pasien terdaftar", icon: Users },
+    { label: "Pendaftaran", value: summary.registrationsToday ?? "—", hint: "Jadwal hari ini", icon: CalendarDays },
+    { label: "Antrean aktif", value: summary.activeQueues ?? "—", hint: "Antrean hari ini", icon: Clock3 },
+    { label: "Pembayaran lunas", value: summary.paidToday == null ? "—" : currency(summary.paidToday), hint: "Total hari ini", icon: Wallet },
+  ] : [];
+  const today = todayJakartaISO();
+  const trend: Omit<React.ComponentProps<typeof ActivityTrend>, "today"> = role === "MEDICAL_RECORDS"
+    ? { title: "Tren dokumen medis", labels: ["Resep obat", "Surat rujukan"], dates: [prescriptions.map((item) => item.createdAt), referrals.map((item) => item.createdAt)] }
+    : role === "DOCTOR"
+      ? { title: "Tren antrean dokter", labels: ["Total antrean", "Selesai"], dates: [queues.map((item) => item.queueDate), queues.filter((item) => item.status === "SELESAI").map((item) => item.queueDate)] }
+      : { title: "Tren jadwal pendaftaran", labels: ["Total pendaftaran", "Dikonfirmasi"], dates: [registrations.map((item) => item.registrationDate), registrations.filter((item) => item.status === "DIKONFIRMASI").map((item) => item.registrationDate)] };
+  const distributionTitle = role === "MEDICAL_RECORDS" ? "Jenis dokumen medis" : role === "DOCTOR" ? "Status antrean" : "Status pendaftaran";
+  const distribution = role === "MEDICAL_RECORDS"
+    ? [{ label: "Resep obat", count: prescriptions.length }, { label: "Surat rujukan", count: referrals.length }]
+    : (role === "DOCTOR" ? ["MENUNGGU", "DIPANGGIL", "DIPERIKSA", "SELESAI", "DILEWATI"] : ["MENUNGGU", "DIKONFIRMASI", "DIBATALKAN"])
+      .map((status) => ({ label: statusLabel(status), count: (role === "DOCTOR" ? queues : registrations).filter((item) => item.status === status).length }));
+  const distributionTotal = distribution.reduce((total, item) => total + item.count, 0);
 
   // Gabungkan resep dan rujukan agar petugas rekam medis melihat seluruh tindak lanjut dokter.
   const medicalActivities = [
@@ -818,42 +863,61 @@ function Overview({ role, summary, patients, queues, registrations, payments, ex
   }).slice(0, 20);
 
   return (
-    <>
-      <div className="mb-7">
-        <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-blue-700">Clinic overview</p>
-        <h2 className="mt-1 text-2xl font-black text-slate-900">Selamat datang di {roleMeta[role].title}</h2>
-        <p className="mt-2 text-sm text-slate-500">Pantau aktivitas pelayanan Klinik Fenida dari satu tempat.</p>
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h2 className="text-2xl font-semibold tracking-tight text-slate-950">{roleMeta[role].title}</h2>
+          <p className="mt-1 text-sm text-slate-600">{roleMeta[role].subtitle}</p>
+        </div>
+        <time dateTime={today} className="text-sm text-slate-600">
+          {new Intl.DateTimeFormat("id-ID", { dateStyle: "full", timeZone: "Asia/Jakarta" }).format(new Date())}
+        </time>
       </div>
 
-      {cards.length > 0 && (
-        <div className="grid gap-4 sm:grid-cols-2">
-          {cards.map((card) => (
-            <Card key={card.label} className="p-5">
-              <div className="flex items-center justify-between">
-                <div className={`grid h-11 w-11 place-items-center rounded-xl ${card.color}`}>
-                  <card.icon size={21}/>
-                </div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Hari ini</span>
+      {showOperations && (
+        <div className="grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {cards.map(({ label, value, hint, icon: Icon }) => (
+            <Card key={label} className="p-4 sm:p-5">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-medium text-slate-700">{label}</h3>
+                <Icon aria-hidden="true" className="size-4 shrink-0 text-primary"/>
               </div>
-              <p className="mt-5 text-2xl font-black text-slate-900">{card.value}</p>
-              <p className="mt-1 text-xs font-semibold text-slate-500">{card.label}</p>
+              <p className="mt-3 text-xl font-semibold break-words tabular-nums text-slate-950 sm:text-2xl">{value}</p>
+              <p className="mt-1 text-xs text-slate-600">{hint}</p>
             </Card>
           ))}
         </div>
       )}
 
-      <div className="mt-7">
+      <ActivityTrend {...trend} today={today}/>
+
+      <div className={cn("grid grid-cols-1 gap-6", role !== "MEDICAL_RECORDS" && "xl:grid-cols-2")}>
+        <Card className="p-5">
+          <h3 className="font-semibold text-slate-950">{distributionTitle}</h3>
+          <p className="mt-1 text-sm text-slate-600">{distributionTotal} entri dari data yang dimuat, tanpa batas periode grafik.</p>
+          <ul className="mt-5 space-y-4">
+            {distribution.map(({ label, count }) => (
+              <li key={label}>
+                <div className="mb-1.5 flex justify-between gap-2 text-sm text-slate-700">
+                  <span>{label}</span>
+                  <span className="font-semibold tabular-nums">{count}</span>
+                </div>
+                <div aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-slate-100">
+                  <div className="h-full rounded-full bg-primary" style={{ width: `${distributionTotal ? count / distributionTotal * 100 : 0}%` }}/>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Card>
         <Card>
-          <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+          <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
             <div>
-              <h3 className="font-extrabold text-slate-900">Aktivitas terbaru</h3>
-              <p className="mt-1 text-xs text-slate-400">
-                {role === "MEDICAL_RECORDS"
-                  ? "Gabungan resep obat dan surat rujukan yang dibuat dokter"
-                  : "Data operasional yang tersedia"}
+              <h3 className="font-semibold text-slate-950">{role === "DOCTOR" ? "Antrean pasien" : role === "MEDICAL_RECORDS" ? "Aktivitas terbaru" : "Daftar pendaftaran"}</h3>
+              <p className="mt-1 text-sm text-slate-600">
+                {role === "MEDICAL_RECORDS" ? "Resep obat dan surat rujukan dari dokter" : role === "DOCTOR" ? "Antrean yang ditugaskan ke dokter ini" : "Lima pendaftaran teratas berdasarkan jadwal"}
               </p>
             </div>
-            <Activity size={19} className="text-blue-700"/>
+            <Activity aria-hidden="true" className="size-4 shrink-0 text-primary"/>
           </div>
 
           {role === "MEDICAL_RECORDS" ? (
@@ -870,9 +934,9 @@ function Overview({ role, summary, patients, queues, registrations, payments, ex
                 { key: "status", label: "Status", render: (item) => <StatusBadge value={item.status}/> },
               ]}
               renderActions={(item) => (
-                <button className={buttonSecondary} onClick={() => onNavigate(item.targetView)}>
+                <Button variant="outline" size="sm" onClick={() => onNavigate(item.targetView)}>
                   Lihat detail
-                </button>
+                </Button>
               )}
             />
           ) : role === "DOCTOR" ? (
@@ -905,18 +969,18 @@ function Overview({ role, summary, patients, queues, registrations, payments, ex
         </Card>
 
       </div>
-    </>
+    </div>
   );
 }
 function ReportPanel({ reportType, setReportType, reportRows, loadReport, exportExcel, hideSelector = false }: { reportType: string; setReportType: (type:string)=>void; reportRows: AnyRow[]; loadReport: (type?:string)=>Promise<void>; exportExcel: ()=>Promise<void>; hideSelector?: boolean }) {
   const titles: Record<string,string> = { patients:"Laporan Pasien", services:"Laporan Pelayanan", payments:"Laporan Pembayaran", "medical-records":"Laporan Rekam Medis" };
   const columns = reportRows.length ? Object.keys(reportRows[0]).map((key)=>({key,label:key.replace(/([A-Z])/g," $1").replace(/_/g," ").replace(/^./,(s)=>s.toUpperCase())})) : [];
   useEffect(() => { void loadReport(reportType); }, [reportType, loadReport]);
-  return <><Heading eyebrow="Clinic reporting" title={titles[reportType] ?? "Laporan Klinik"} description="Data laporan diambil dari database dan dapat diekspor ke Excel." action={<div className="flex gap-2"><button className={buttonSecondary} onClick={()=>window.print()}><Printer size={15}/> Cetak</button><button className={buttonPrimary} onClick={exportExcel}><Download size={15}/> Export Excel</button></div>}/>{!hideSelector&&<div className="mb-4 flex flex-wrap gap-2"><select className={`${field} max-w-xs`} value={reportType} onChange={(e)=>{setReportType(e.target.value);void loadReport(e.target.value);}}><option value="patients">Laporan Pasien</option><option value="services">Laporan Pelayanan</option><option value="payments">Laporan Pembayaran</option><option value="medical-records">Laporan Rekam Medis</option></select><button className={buttonSecondary} onClick={()=>loadReport()}><RefreshCw size={14}/> Muat laporan</button></div>}<Card className="print-area"><div className="border-b border-slate-100 px-5 py-4"><h3 className="font-extrabold text-slate-900">{titles[reportType]}</h3><p className="mt-1 text-xs text-slate-400">{reportRows.length} baris data</p></div><DataTable rows={reportRows} columns={columns} empty="Belum ada data laporan untuk ditampilkan."/></Card></>;
+  return <><Heading eyebrow="Clinic reporting" title={titles[reportType] ?? "Laporan Klinik"} description="Data laporan diambil dari database dan dapat diekspor ke Excel." action={<div className="flex gap-2"><Button variant="outline" size="sm" onClick={()=>window.print()}><Printer aria-hidden="true"/> Cetak</Button><Button onClick={exportExcel}><Download aria-hidden="true"/> Export Excel</Button></div>}/>{!hideSelector&&<div className="mb-4 flex flex-wrap gap-2"><select className={`${field} max-w-xs`} value={reportType} onChange={(e)=>{setReportType(e.target.value);void loadReport(e.target.value);}}><option value="patients">Laporan Pasien</option><option value="services">Laporan Pelayanan</option><option value="payments">Laporan Pembayaran</option><option value="medical-records">Laporan Rekam Medis</option></select><Button variant="outline" size="sm" onClick={()=>loadReport()}><RefreshCw aria-hidden="true"/> Muat laporan</Button></div>}<Card className="print-area"><div className="border-b border-slate-100 px-5 py-4"><h3 className="font-extrabold text-slate-900">{titles[reportType]}</h3><p className="mt-1 text-xs text-slate-400">{reportRows.length} baris data</p></div><DataTable rows={reportRows} columns={columns} empty="Belum ada data laporan untuk ditampilkan."/></Card></>;
 }
 
 function RecordsPanel({ records, busy, act }: { records: AnyRow[]; busy: boolean; act: <T>(task:()=>Promise<T>, message:string)=>Promise<void> }) {
-  return <><Heading eyebrow="Medical records" title="Pengelolaan Rekam Medis" description="Tinjau catatan pemeriksaan, perbarui ringkasan pelayanan, dan verifikasi rekam medis." action={<button className={buttonSecondary} onClick={()=>window.print()}><Printer size={15}/> Cetak</button>}/><Card><DataTable rows={records} columns={[{key:"patientCode",label:"Kode pasien"},{key:"patientName",label:"Nama pasien",render:(r)=><span className="font-bold text-slate-800">{r.patientName}</span>},{key:"examinationDate",label:"Tanggal",render:(r)=>dateText(r.examinationDate)},{key:"doctorName",label:"Dokter"},{key:"diagnosis",label:"Diagnosis"},{key:"action",label:"Tindakan"},{key:"verificationStatus",label:"Verifikasi",render:(r)=><StatusBadge value={r.verificationStatus}/>}]} renderActions={(r)=><div className="flex gap-1"><button onClick={()=>{const summary=window.prompt("Perbarui ringkasan rekam medis:",r.summary??"");if(summary!==null)void act(()=>apiPatch("/medical-records/" + r.id,{summary,verified:r.verificationStatus === "TERVERIFIKASI"}),"Ringkasan rekam medis diperbarui.");}} className="rounded-lg border border-slate-200 px-2.5 py-2 text-[10px] font-bold text-slate-600">Edit catatan</button><button disabled={busy || r.verificationStatus === "TERVERIFIKASI"} onClick={()=>act(()=>apiPatch("/medical-records/" + r.id,{summary:r.summary??"Catatan rekam medis telah ditinjau.",verified:true}),"Rekam medis berhasil diverifikasi.")} className="rounded-lg bg-emerald-50 px-3 py-2 text-[10px] font-bold text-emerald-700 disabled:opacity-40">{r.verificationStatus === "TERVERIFIKASI" ? "Terverifikasi" : "Verifikasi"}</button></div>}/></Card></>;
+  return <><Heading eyebrow="Medical records" title="Pengelolaan Rekam Medis" description="Tinjau catatan pemeriksaan, perbarui ringkasan pelayanan, dan verifikasi rekam medis." action={<Button variant="outline" size="sm" onClick={()=>window.print()}><Printer aria-hidden="true"/> Cetak</Button>}/><Card><DataTable rows={records} columns={[{key:"patientCode",label:"Kode pasien"},{key:"patientName",label:"Nama pasien",render:(r)=><span className="font-bold text-slate-800">{r.patientName}</span>},{key:"examinationDate",label:"Tanggal",render:(r)=>dateText(r.examinationDate)},{key:"doctorName",label:"Dokter"},{key:"diagnosis",label:"Diagnosis"},{key:"action",label:"Tindakan"},{key:"verificationStatus",label:"Verifikasi",render:(r)=><StatusBadge value={r.verificationStatus}/>}]} renderActions={(r)=><div className="flex gap-1"><Button onClick={()=>{const summary=window.prompt("Perbarui ringkasan rekam medis:",r.summary??"");if(summary!==null)void act(()=>apiPatch("/medical-records/" + r.id,{summary,verified:r.verificationStatus === "TERVERIFIKASI"}),"Ringkasan rekam medis diperbarui.");}} variant="outline" size="xs">Edit catatan</Button><Button disabled={busy || r.verificationStatus === "TERVERIFIKASI"} onClick={()=>act(()=>apiPatch("/medical-records/" + r.id,{summary:r.summary??"Catatan rekam medis telah ditinjau.",verified:true}),"Rekam medis berhasil diverifikasi.")} variant="secondary" size="xs" className="bg-emerald-50 text-emerald-700 border-transparent hover:bg-emerald-100 disabled:opacity-40">{r.verificationStatus === "TERVERIFIKASI" ? "Terverifikasi" : "Verifikasi"}</Button></div>}/></Card></>;
 }
 
 function PrescriptionTable({ prescriptions, empty }: { prescriptions: AnyRow[]; empty: string }) {
@@ -958,9 +1022,9 @@ function PrescriptionTable({ prescriptions, empty }: { prescriptions: AnyRow[]; 
           { key: "notes", label: "Catatan", render: (item) => item.notes || "—" },
         ]}
         renderActions={(item) => (
-          <button className={buttonSecondary} onClick={() => printPrescription(item)}>
+          <Button variant="outline" size="sm" onClick={() => printPrescription(item)}>
             <Printer size={14}/> Cetak resep
-          </button>
+          </Button>
         )}
       />
     </Card>
@@ -974,7 +1038,7 @@ function HeadMedicalActivitiesPanel({ prescriptions, referrals }: { prescription
         eyebrow="Medical records"
         title="Rekam Medis"
         description="Daftar resep obat dan surat rujukan pasien yang telah diinput oleh dokter."
-        action={<button className={buttonSecondary} onClick={() => window.print()}><Printer size={15}/> Cetak halaman</button>}
+        action={<Button variant="outline" size="sm" onClick={() => window.print()}><Printer aria-hidden="true"/> Cetak halaman</Button>}
       />
 
       <section className="mb-8">
@@ -1016,9 +1080,9 @@ function HeadMedicalActivitiesPanel({ prescriptions, referrals }: { prescription
               { key: "status", label: "Status", render: (item) => <StatusBadge value={item.status}/> },
             ]}
             renderActions={(item) => (
-              <button className={buttonSecondary} onClick={() => printReferralLetter(item)}>
+              <Button variant="outline" size="sm" onClick={() => printReferralLetter(item)}>
                 <Printer size={14}/> Cetak surat
-              </button>
+              </Button>
             )}
           />
         </Card>
@@ -1032,5 +1096,5 @@ function EvaluationPanel({ summary, patients, examinations, payments, medicalRec
   const unpaid = payments.filter((item)=>item.status === "BELUM_BAYAR").length;
   const verified = medicalRecords.filter((item)=>item.verificationStatus === "TERVERIFIKASI").length;
   const metrics = [{label:"Total pasien terdaftar",value:summary.patients??patients.length},{label:"Catatan pemeriksaan",value:examinations.length},{label:"Pembayaran lunas",value:paid},{label:"Pembayaran belum lunas",value:unpaid},{label:"Rekam medis terverifikasi",value:verified}];
-  return <><Heading eyebrow="Management evaluation" title="Evaluasi Klinik" description="Ringkasan indikator operasional berdasarkan data yang tersedia pada sistem." action={<button className={buttonSecondary} onClick={()=>window.print()}><Printer size={15}/> Cetak evaluasi</button>}/><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{metrics.map((item)=><Card key={item.label} className="p-5"><p className="text-xs font-semibold text-slate-500">{item.label}</p><p className="mt-3 text-3xl font-black text-slate-900">{item.value}</p></Card>)}</div><Card className="mt-6 p-6"><h3 className="font-extrabold text-slate-900">Catatan evaluasi</h3><ul className="mt-4 list-disc space-y-2 pl-5 text-sm leading-7 text-slate-600"><li>Evaluasi jumlah pasien dan pendaftaran berdasarkan periode laporan.</li><li>Pantau antrean yang masih menunggu atau belum diproses.</li><li>Periksa pembayaran yang belum diselesaikan atau belum dicatat.</li><li>Pastikan rekam medis setelah pemeriksaan telah diverifikasi oleh petugas yang berwenang.</li><li>Data yang belum tersedia akan ditampilkan sebagai nol atau daftar kosong, bukan dianggap sebagai capaian klinik.</li></ul></Card></>;
+  return <><Heading eyebrow="Management evaluation" title="Evaluasi Klinik" description="Ringkasan indikator operasional berdasarkan data yang tersedia pada sistem." action={<Button variant="outline" size="sm" onClick={()=>window.print()}><Printer aria-hidden="true"/> Cetak evaluasi</Button>}/><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{metrics.map((item)=><Card key={item.label} className="p-5"><p className="text-xs font-semibold text-slate-500">{item.label}</p><p className="mt-3 text-3xl font-black text-slate-900">{item.value}</p></Card>)}</div><Card className="mt-6 p-6"><h3 className="font-extrabold text-slate-900">Catatan evaluasi</h3><ul className="mt-4 list-disc space-y-2 pl-5 text-sm leading-7 text-slate-600"><li>Evaluasi jumlah pasien dan pendaftaran berdasarkan periode laporan.</li><li>Pantau antrean yang masih menunggu atau belum diproses.</li><li>Periksa pembayaran yang belum diselesaikan atau belum dicatat.</li><li>Pastikan rekam medis setelah pemeriksaan telah diverifikasi oleh petugas yang berwenang.</li><li>Data yang belum tersedia akan ditampilkan sebagai nol atau daftar kosong, bukan dianggap sebagai capaian klinik.</li></ul></Card></>;
 }
