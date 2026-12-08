@@ -3,11 +3,30 @@
 :root {
   --background: #f7fafc;
   --foreground: #142b3b;
-  --fenida-blue: #174b83;
-  --fenida-blue-dark: #123b5d;
-  --fenida-teal: #1686a8;
-  --fenida-yellow: #f4d51b;
-  --fenida-red: #df2727;
+}
+
+@theme {
+  --color-fenida: #0524d0;
+  --color-fenida-deep: #07195e;
+  --color-fenida-tint: #f1f4ff;
+  --color-fenida-yellow: #fcf206;
+  --color-fenida-red: #f80202;
+}
+
+@theme inline {
+  --color-foreground: var(--foreground);
+  --color-primary: #174b83;
+  --color-primary-hover: #103b69;
+  --color-primary-foreground: #fff;
+  --color-secondary: var(--color-slate-100);
+  --color-secondary-border: var(--color-slate-200);
+  --color-secondary-foreground: var(--color-slate-800);
+  --color-input: var(--color-slate-300);
+  --color-accent: var(--color-slate-100);
+  --color-accent-foreground: var(--color-slate-900);
+  --color-muted-foreground: var(--color-slate-600);
+  --color-destructive: var(--color-rose-700);
+  --color-ring: var(--color-blue-600);
 }
 
 * { box-sizing: border-box; }
@@ -19,9 +38,25 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
-button, input, select, textarea { font: inherit; }
+@layer base {
+  button, input, select, textarea { font: inherit; }
+}
 button { cursor: pointer; }
 ::selection { background: #dbeafe; color: #123b5d; }
+
+@media (width >= 48rem) {
+  .clinic-hero-photo {
+    clip-path: polygon(18% 0, 100% 0, 100% 100%, 0 100%);
+  }
+}
+
+@media (width >= 48rem) and (prefers-reduced-motion: no-preference) {
+  .clinic-hero-photo { animation: clinic-photo-reveal 650ms ease-out; }
+}
+
+@keyframes clinic-photo-reveal {
+  from { clip-path: polygon(100% 0, 100% 0, 100% 100%, 82% 100%); }
+}
 
 @media print {
   @page { size: A4 landscape; margin: 12mm; }

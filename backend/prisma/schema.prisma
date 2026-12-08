@@ -1,0 +1,249 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Doctor {
+  id              Int      @id @default(autoincrement())
+  fullName        String   @map("full_name") @db.VarChar(150)
+  specialty       String   @db.VarChar(120)
+  phone           String?  @db.VarChar(30)
+  consultationFee Decimal  @default("0.00") @map("consultation_fee") @db.Decimal(12, 2)
+  isActive        Boolean  @default(true) @map("is_active")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  examinations    Examination[]
+  registrations   Registration[]
+  doctorSchedules DoctorSchedule[]
+  users           User[]
+
+  @@index([fullName], map: "doctors_name_idx")
+  @@map("doctors")
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  fullName     String   @map("full_name") @db.VarChar(150)
+  username     String   @db.VarChar(80)
+  passwordHash String   @map("password_hash") @db.VarChar(255)
+  role         String
+  doctorId     Int?     @map("doctor_id")
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  auditLogs      AuditLog[]
+  medicalRecords MedicalRecord[]
+  doctorRelation Doctor?         @relation(fields: [doctorId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+
+  @@unique([username], map: "users_username_uq")
+  @@map("users")
+}
+
+model Patient {
+  id          Int      @id @default(autoincrement())
+  patientCode String   @map("patient_code") @db.VarChar(40)
+  fullName    String   @map("full_name") @db.VarChar(150)
+  gender      String
+  age         Int
+  phone       String   @db.VarChar(30)
+  address     String
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  medicalRecords MedicalRecord[]
+  examinations   Examination[]
+  registrations  Registration[]
+
+  @@unique([patientCode], map: "patients_code_uq")
+  @@index([fullName], map: "patients_name_idx")
+  @@map("patients")
+}
+
+model DoctorSchedule {
+  id        Int      @id @default(autoincrement())
+  doctorId  Int      @map("doctor_id")
+  weekday   Int
+  startTime DateTime @map("start_time") @db.Time(0)
+  endTime   DateTime @map("end_time") @db.Time(0)
+  isActive  Boolean  @default(true) @map("is_active")
+
+  doctorRelation Doctor @relation(fields: [doctorId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([doctorId], map: "doctor_schedules_doctor_idx")
+  @@map("doctor_schedules")
+}
+
+model Registration {
+  id               Int      @id @default(autoincrement())
+  registrationCode String   @map("registration_code") @db.VarChar(50)
+  patientId        Int      @map("patient_id")
+  doctorId         Int      @map("doctor_id")
+  registrationDate DateTime @map("registration_date") @db.Date
+  complaint        String
+  payerType        String   @map("payer_type")
+  insurerName      String?  @map("insurer_name") @db.VarChar(120)
+  status           String   @default("MENUNGGU")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  payments        Payment?
+  examinations    Examination?
+  queues          Queue?
+  doctorRelation  Doctor       @relation(fields: [doctorId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  patientRelation Patient      @relation(fields: [patientId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([registrationCode], map: "registrations_code_uq")
+  @@index([registrationDate], map: "registrations_date_idx")
+  @@map("registrations")
+}
+
+model QueueCounter {
+  queueDate  DateTime @map("queue_date") @db.Date
+  prefix     String   @db.VarChar(4)
+  lastNumber Int      @default(0) @map("last_number")
+
+  @@id([queueDate, prefix], map: "queue_counters_pk")
+  @@map("queue_counters")
+}
+
+model Queue {
+  id             Int       @id @default(autoincrement())
+  registrationId Int       @map("registration_id")
+  queueDate      DateTime  @map("queue_date") @db.Date
+  prefix         String    @db.VarChar(4)
+  queueNumber    String    @map("queue_number") @db.VarChar(20)
+  status         String    @default("MENUNGGU")
+  calledAt       DateTime? @map("called_at") @db.Timestamptz(3)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  registrationRelation Registration @relation(fields: [registrationId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([registrationId], map: "queues_registration_uq")
+  @@unique([queueDate, queueNumber], map: "queues_date_number_uq")
+  @@index([queueDate, status], map: "queues_date_status_idx")
+  @@map("queues")
+}
+
+model Examination {
+  id              Int      @id @default(autoincrement())
+  registrationId  Int      @map("registration_id")
+  patientId       Int      @map("patient_id")
+  doctorId        Int      @map("doctor_id")
+  examinationDate DateTime @default(now()) @map("examination_date") @db.Timestamptz(3)
+  result          String
+  diagnosis       String
+  action          String
+  therapy         String?
+  status          String   @default("SELESAI")
+
+  payments             Payment[]
+  referrals            Referral?
+  prescriptions        Prescription?
+  medicalRecords       MedicalRecord?
+  doctorRelation       Doctor         @relation(fields: [doctorId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  patientRelation      Patient        @relation(fields: [patientId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  registrationRelation Registration   @relation(fields: [registrationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([registrationId], map: "examinations_registration_uq")
+  @@index([patientId], map: "examinations_patient_idx")
+  @@map("examinations")
+}
+
+model MedicalRecord {
+  id                 Int      @id @default(autoincrement())
+  patientId          Int      @map("patient_id")
+  examinationId      Int      @map("examination_id")
+  summary            String?
+  verificationStatus String   @default("BELUM_DIVERIFIKASI") @map("verification_status")
+  updatedBy          Int?     @map("updated_by")
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
+
+  updatedByRelation   User?       @relation(fields: [updatedBy], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  examinationRelation Examination @relation(fields: [examinationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  patientRelation     Patient     @relation(fields: [patientId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([examinationId], map: "medical_records_exam_uq")
+  @@index([patientId], map: "medical_records_patient_idx")
+  @@map("medical_records")
+}
+
+model Prescription {
+  id            Int      @id @default(autoincrement())
+  examinationId Int      @map("examination_id")
+  notes         String?
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  prescriptionItems   PrescriptionItem[]
+  examinationRelation Examination        @relation(fields: [examinationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([examinationId], map: "prescriptions_exam_uq")
+  @@map("prescriptions")
+}
+
+model PrescriptionItem {
+  id             Int     @id @default(autoincrement())
+  prescriptionId Int     @map("prescription_id")
+  drugName       String  @map("drug_name") @db.VarChar(180)
+  dose           String  @db.VarChar(120)
+  frequency      String  @db.VarChar(120)
+  duration       String  @db.VarChar(120)
+  quantity       String  @db.VarChar(80)
+  instructions   String?
+
+  prescriptionRelation Prescription @relation(fields: [prescriptionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@map("prescription_items")
+}
+
+model Referral {
+  id            Int      @id @default(autoincrement())
+  examinationId Int      @map("examination_id")
+  destination   String   @db.VarChar(180)
+  reason        String
+  notes         String?
+  status        String   @default("DRAFT")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  examinationRelation Examination @relation(fields: [examinationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([examinationId], map: "referrals_exam_uq")
+  @@map("referrals")
+}
+
+model Payment {
+  id             Int       @id @default(autoincrement())
+  registrationId Int       @map("registration_id")
+  examinationId  Int?      @map("examination_id")
+  invoiceCode    String    @map("invoice_code") @db.VarChar(50)
+  amount         Decimal   @default("0.00") @db.Decimal(12, 2)
+  method         String    @default("TUNAI")
+  status         String    @default("BELUM_BAYAR")
+  paidAt         DateTime? @map("paid_at") @db.Timestamptz(3)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  examinationRelation  Examination? @relation(fields: [examinationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  registrationRelation Registration @relation(fields: [registrationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([registrationId], map: "payments_registration_uq")
+  @@unique([invoiceCode], map: "payments_invoice_uq")
+  @@map("payments")
+}
+
+model AuditLog {
+  id        Int      @id @default(autoincrement())
+  userId    Int?     @map("user_id")
+  action    String   @db.VarChar(100)
+  entity    String   @db.VarChar(100)
+  entityId  Int?     @map("entity_id")
+  detail    String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  userRelation User? @relation(fields: [userId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+
+  @@index([userId], map: "audit_logs_user_idx")
+  @@index([createdAt], map: "audit_logs_created_idx")
+  @@map("audit_logs")
+}

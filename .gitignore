@@ -32,3 +32,8 @@ coverage/
 *.tsbuildinfo
 .DS_Store
 Thumbs.db
+
+# Pix Agent
+.pi/
+
+backend/src/generated/

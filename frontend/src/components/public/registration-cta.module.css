@@ -1,0 +1,89 @@
+.section {
+  --cta-background: var(--color-fenida);
+  --cta-foreground: #fff;
+  --cta-highlight: var(--color-fenida-yellow);
+  --cta-ink: var(--color-fenida-deep);
+  background: var(--cta-background);
+  border-bottom: 4px solid var(--cta-highlight);
+}
+
+.link {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  color: var(--cta-foreground);
+  text-decoration: none;
+}
+
+.link:focus-visible {
+  outline: 3px solid var(--cta-ink);
+  outline-offset: -8px;
+}
+
+.face {
+  max-width: 80rem;
+  margin-inline: auto;
+  padding: clamp(1.5rem, 4vw, 3rem) 1rem;
+}
+
+.top, .bottom {
+  display: flex;
+  justify-content: space-between;
+  gap: 1.5rem;
+}
+
+.top { align-items: flex-start; font-size: 0.875rem; font-weight: 600; }
+.arrow { flex-shrink: 0; width: clamp(2.5rem, 5vw, 4rem); height: auto; }
+.headline {
+  margin-block: 1.5rem 2rem;
+  font-size: clamp(2.25rem, 6.5vw, 5.5rem);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.045em;
+}
+
+.bottom { align-items: flex-end; border-top: 1px solid currentColor; padding-top: 1.25rem; }
+.bottom p { margin: 0; max-width: 27rem; font-size: 1rem; line-height: 1.6; }
+.action { flex-shrink: 0; font-weight: 700; text-decoration: underline; text-underline-offset: 0.3em; }
+.action span { display: inline-block; margin-left: 0.5rem; }
+
+.fill {
+  position: absolute;
+  inset: 0;
+  max-width: none;
+  padding-inline: max(1rem, calc((100% - 80rem) / 2 + 1rem));
+  background: var(--cta-highlight);
+  color: var(--cta-ink);
+  pointer-events: none;
+  clip-path: circle(0px at var(--entry-x, 50%) var(--entry-y, 50%));
+  transition: clip-path 350ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.link:focus-visible .fill, .link:active .fill {
+  clip-path: circle(var(--entry-radius, 150vmax) at var(--entry-x, 50%) var(--entry-y, 50%));
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .link:hover .fill {
+    clip-path: circle(var(--entry-radius, 150vmax) at var(--entry-x, 50%) var(--entry-y, 50%));
+  }
+}
+
+@media (width >= 40rem) {
+  .face { padding-inline: 1.5rem; }
+  .fill { padding-inline: max(1.5rem, calc((100% - 80rem) / 2 + 1.5rem)); }
+}
+
+@media (width >= 64rem) {
+  .face { padding-inline: 2rem; }
+  .fill { padding-inline: max(2rem, calc((100% - 80rem) / 2 + 2rem)); }
+}
+
+@media (width < 40rem) {
+  .top > span { max-width: 13rem; line-height: 1.5; }
+  .bottom { flex-direction: column; align-items: flex-start; gap: 1rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fill { transition: none; }
+}
