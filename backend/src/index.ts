@@ -62,9 +62,5 @@ app.onError((error, c) => {
   return c.json({ success: false, message: "Terjadi kesalahan pada server." }, 500);
 });
 
-const port = Number(Bun.env.PORT ?? 8080);
-
-if (import.meta.main) console.log(`Klinik Fenida API running at http://localhost:${port}`);
-
 export { app };
-export default { port, fetch: app.fetch };
+export default app;
