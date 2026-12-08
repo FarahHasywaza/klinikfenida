@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { CheckCircle2, ClipboardCheck, Download, LoaderCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { apiFetch, apiPost } from "@/lib/api-client";
 import { doctorDirectory } from "@/constants/clinic";
 
@@ -191,23 +192,25 @@ export function RegistrationForm() {
             <div><p className="text-slate-400">Status</p><p className="mt-1 font-bold text-amber-700">Menunggu konfirmasi</p></div>
           </div>
         </div>
-        <button
+        <Button
           type="button"
           onClick={() => downloadQueueTicket(result, form, selectedDoctorName)}
-          className="mt-7 inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#174b83] px-6 py-3.5 text-sm font-extrabold text-white transition hover:bg-[#103b69]"
+          size="lg"
+          className="mt-7 h-auto min-h-11 w-full whitespace-normal"
         >
-          <Download size={17} /> Unduh Nomor Antrean (PDF)
-        </button>
-        <button
+          <Download data-icon="inline-start" aria-hidden="true" /> Unduh Nomor Antrean (PDF)
+        </Button>
+        <Button
           type="button"
           onClick={() => {
             setResult(null);
             setForm((current) => ({ ...current, name: "", age: "", address: "", phone: "", complaint: "", insurerName: "" }));
           }}
-          className="mt-3 rounded-full border border-slate-200 px-6 py-3 text-sm font-bold text-slate-600 hover:bg-slate-50"
+          variant="outline"
+          className="mt-3"
         >
           Daftarkan pasien lain
-        </button>
+        </Button>
       </div>
     );
   }
@@ -282,9 +285,9 @@ export function RegistrationForm() {
         <strong>Catatan medis:</strong> Diagnosis, tindakan, dan terapi akan dicatat oleh dokter setelah pemeriksaan. Pasien cukup mengisi keluhan dan informasi kunjungan pada formulir ini.
       </div>
       {error && <div role="alert" className="mt-5 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</div>}
-      <button type="submit" disabled={loading || !form.doctorId} className="mt-7 inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#174b83] px-6 py-3.5 text-sm font-extrabold text-white transition hover:bg-[#103b69] disabled:cursor-not-allowed disabled:opacity-60">
-        {loading ? <><LoaderCircle size={17} className="animate-spin" /> Mengirim pendaftaran...</> : "Kirim pendaftaran"}
-      </button>
+      <Button type="submit" size="lg" disabled={loading || !form.doctorId} aria-busy={loading} className="mt-7 w-full">
+        {loading ? <><LoaderCircle data-icon="inline-start" aria-hidden="true" className="motion-safe:animate-spin" /> Mengirim pendaftaran...</> : "Kirim pendaftaran"}
+      </Button>
       <p className="mt-3 text-center text-[11px] leading-5 text-slate-400">
         Dengan mengirim formulir, Anda menyatakan data yang diberikan benar dan bersedia dihubungi petugas terkait pendaftaran.
       </p>

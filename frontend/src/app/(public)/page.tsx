@@ -1,40 +1,75 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, BadgeCheck, CalendarCheck, Clock3, HeartHandshake, ShieldCheck, Stethoscope } from "lucide-react";
+import { ArrowRight, MapPin } from "lucide-react";
+import { AccreditationSection } from "@/components/public/accreditation-section";
 import { DoctorScheduleList } from "@/components/public/doctor-schedule-list";
+import { RegistrationCta } from "@/components/public/registration-cta";
+import { Button } from "@/components/ui/button";
+import { clinicInfo } from "@/constants/clinic";
 
 export default function HomePage() {
   return <>
-    <section className="relative overflow-hidden bg-gradient-to-br from-[#edf6fb] via-white to-[#fffbea]">
-      <div className="mx-auto grid max-w-7xl items-center gap-10 px-4 py-14 sm:px-6 md:grid-cols-[1.05fr_.95fr] md:py-20 lg:px-8">
-        <div className="relative z-10">
-          <span className="inline-flex items-center gap-2 rounded-full border border-blue-100 bg-white px-4 py-2 text-xs font-bold text-[#174b83]"><span className="h-2 w-2 rounded-full bg-emerald-500"/> Selamat datang di Klinik Fenida</span>
-          <h1 className="mt-6 max-w-2xl text-4xl font-black leading-[1.12] tracking-tight text-[#123653] sm:text-5xl lg:text-6xl">Layanan kesehatan keluarga yang <span className="text-[#1686a8]">lebih mudah diakses.</span></h1>
-          <p className="mt-6 max-w-xl text-base leading-8 text-slate-600">Dapatkan informasi layanan, lihat jadwal praktik dokter, dan lakukan pendaftaran kunjungan secara online melalui portal Klinik Fenida.</p>
-          <div className="mt-8 flex flex-wrap gap-3"><Link href="/pendaftaran" className="inline-flex items-center gap-2 rounded-full bg-[#174b83] px-6 py-3.5 text-sm font-bold text-white shadow-lg shadow-blue-900/15 transition hover:-translate-y-0.5 hover:bg-[#103b69]">Daftar Berobat <ArrowRight size={17}/></Link><Link href="/jadwal-dokter" className="rounded-full border border-slate-300 bg-white px-6 py-3.5 text-sm font-bold text-slate-700 transition hover:border-blue-300 hover:text-[#174b83]">Lihat Jadwal Dokter</Link></div>
-          <div className="mt-10 flex flex-wrap gap-6 text-xs font-semibold text-slate-500"><span className="flex items-center gap-2"><ShieldCheck size={17} className="text-emerald-600"/> Informasi layanan</span><span className="flex items-center gap-2"><CalendarCheck size={17} className="text-blue-700"/> Pendaftaran online</span><span className="flex items-center gap-2"><Clock3 size={17} className="text-blue-700"/> Jadwal praktik</span></div>
+    <section data-home-hero className="-mt-[calc(var(--spacing)*14+1px)] border-b border-slate-200 bg-fenida-tint pt-[calc(var(--spacing)*14+1px)]">
+      <div className="mx-auto grid max-w-7xl items-center gap-8 px-4 py-10 sm:px-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-4 md:py-0 lg:px-8">
+        <div className="md:py-12 lg:py-16">
+          <p className="flex items-center gap-3 text-sm font-semibold text-fenida-deep">
+            <span aria-hidden="true" className="h-1 w-8 border-l-8 border-fenida-red bg-fenida-yellow" /> Sukarame, Palembang
+          </p>
+          <h1 className="mt-4 max-w-xl text-4xl font-bold leading-[1.08] tracking-tight text-fenida-deep sm:text-5xl lg:text-6xl">Berobat di Klinik Fenida</h1>
+          <div aria-hidden="true" className="my-5 h-1 w-20 bg-fenida" />
+          <p className="max-w-md text-base leading-7 text-slate-700">Lihat jadwal dokter umum dan dokter gigi. Daftar online sebelum datang untuk mendapatkan nomor antrean.</p>
+          <div className="mt-6 flex flex-wrap items-center gap-3">
+            <Button asChild size="lg" className="bg-fenida px-4 hover:bg-fenida-deep">
+              <Link href="/pendaftaran">Daftar Berobat <ArrowRight data-icon="inline-end" aria-hidden="true" /></Link>
+            </Button>
+            <Button asChild variant="outline" size="lg" className="border-fenida/30 px-4 text-fenida hover:bg-white hover:text-fenida">
+              <Link href="/jadwal-dokter">Lihat Jadwal Dokter</Link>
+            </Button>
+          </div>
+          <div className="mt-7 flex flex-wrap items-center gap-x-4 border-t border-fenida/15 pt-4 text-sm">
+            <span className="flex items-center gap-2 text-slate-700"><MapPin size={16} aria-hidden="true" className="shrink-0 text-fenida" />{clinicInfo.address}</span>
+            <Link href="/kontak" className="inline-flex min-h-11 items-center font-semibold text-fenida underline underline-offset-4">Lihat lokasi</Link>
+          </div>
         </div>
-        <div className="relative">
-          <div className="absolute -inset-5 rounded-[2.5rem] bg-gradient-to-tr from-blue-200/60 to-amber-100/70 blur-2xl"/>
-          <div className="relative overflow-hidden rounded-[2rem] border-[8px] border-white shadow-2xl"><Image src="/images/clinic-front.png" alt="Tampak depan Klinik Fenida" width={1000} height={750} priority className="h-[360px] w-full object-cover sm:h-[440px]"/></div>
-          <div className="absolute -bottom-5 -left-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-xl sm:-left-8"><div className="flex items-center gap-3"><div className="grid h-11 w-11 place-items-center rounded-xl bg-amber-50 text-amber-600"><HeartHandshake size={23}/></div><div><p className="text-sm font-extrabold text-slate-900">Klinik Fenida</p><p className="text-xs text-slate-500">Palembang, Sumatera Selatan</p></div></div></div>
+        <figure className="clinic-hero-photo overflow-hidden rounded-md md:rounded-none">
+          <Image src="/images/clinic-front.png" alt="Tim Klinik Fenida di depan gedung klinik" width={516} height={387} sizes="(min-width: 1280px) 600px, (min-width: 768px) 48vw, 100vw" preload className="h-auto w-full" />
+        </figure>
+      </div>
+    </section>
+
+    <section className="bg-white">
+      <div className="mx-auto grid max-w-7xl gap-6 px-4 py-12 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-12 lg:px-8 lg:py-16">
+        <div className="self-start border-l-4 border-fenida pl-4 lg:pl-5">
+          <h2 className="text-3xl font-bold tracking-tight text-fenida-deep sm:text-4xl">Jadwal praktik dokter</h2>
+          <p className="mt-3 max-w-xs text-sm leading-6 text-slate-600">Jadwal dapat berubah. Konfirmasi kepada petugas sebelum datang.</p>
+          <Link href="/jadwal-dokter" className="mt-2 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-fenida underline underline-offset-4">Lihat semua jadwal <ArrowRight size={15} aria-hidden="true" /></Link>
+        </div>
+        <DoctorScheduleList />
+      </div>
+    </section>
+
+    <section className="border-y border-fenida/15 bg-fenida-tint">
+      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-6">
+          <h2 className="text-3xl font-bold tracking-tight text-fenida-deep sm:text-4xl">Mengenal Klinik Fenida</h2>
+          <Link href="/galeri" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-fenida underline underline-offset-4">Lihat galeri <ArrowRight size={16} aria-hidden="true" /></Link>
+        </div>
+        <div className="mt-5 grid gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,1fr)] lg:gap-10">
+          <div className="@container grid content-start gap-5 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+            <figure>
+              <Image src="/images/clinic-examination.webp" alt="Petugas di ruang pemeriksaan Klinik Fenida" width={516} height={387} sizes="(min-width: 1280px) 540px, (min-width: 1024px) 45vw, (min-width: 640px) 60vw, 100vw" className="h-auto w-full rounded-sm object-cover sm:h-[36cqw]" />
+              <figcaption className="mt-2 border-t border-fenida/20 pt-2 text-sm font-semibold text-fenida-deep">Ruang pemeriksaan</figcaption>
+            </figure>
+            <figure>
+              <Image src="/images/clinic-activity.webp" alt="Kegiatan di area pelayanan Klinik Fenida" width={516} height={387} sizes="(min-width: 1280px) 355px, (min-width: 1024px) 30vw, (min-width: 640px) 40vw, 100vw" className="h-auto w-full rounded-sm object-cover sm:h-[36cqw]" />
+              <figcaption className="mt-2 border-t border-fenida/20 pt-2 text-sm font-semibold text-fenida-deep">Aktivitas pelayanan</figcaption>
+            </figure>
+          </div>
+          <AccreditationSection />
         </div>
       </div>
     </section>
 
-    <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-      <div className="grid gap-8 md:grid-cols-[.8fr_1.2fr] md:items-end"><div><p className="text-xs font-bold uppercase tracking-[0.2em] text-blue-700">Tentang pelayanan</p><h2 className="mt-3 text-3xl font-black tracking-tight text-slate-900">Mendampingi kebutuhan kesehatan Anda</h2></div><p className="max-w-2xl leading-8 text-slate-600">Klinik Fenida menyediakan informasi pelayanan kesehatan, jadwal dokter, dan alur pendaftaran yang dapat diakses melalui website. Silakan pilih layanan dan dokter sesuai kebutuhan kunjungan Anda.</p></div>
-      <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {[{icon:Stethoscope,title:"Layanan dokter",text:"Informasi dokter dan jadwal praktik."},{icon:CalendarCheck,title:"Pendaftaran online",text:"Isi data kunjungan sebelum datang."},{icon:Clock3,title:"Antrean otomatis",text:"Nomor antrean diberikan setelah pendaftaran berhasil."},{icon:BadgeCheck,title:"Informasi akreditasi",text:"Informasi akreditasi berdasarkan dokumen klinik."}].map((item) => <div key={item.title} className="rounded-2xl border border-slate-200 bg-white p-5"><div className="grid h-11 w-11 place-items-center rounded-xl bg-blue-50 text-[#174b83]"><item.icon size={21}/></div><h3 className="mt-4 font-extrabold text-slate-900">{item.title}</h3><p className="mt-2 text-sm leading-6 text-slate-500">{item.text}</p></div>)}
-      </div>
-    </section>
-
-    <section className="bg-[#f3f8fb] py-16"><div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8"><div className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-[0.2em] text-blue-700">Tenaga medis</p><h2 className="mt-3 text-3xl font-black text-slate-900">Jadwal praktik dokter</h2><p className="mt-2 text-sm text-slate-500">Jadwal berdasarkan poster Klinik Fenida yang diberikan.</p></div><Link href="/jadwal-dokter" className="text-sm font-bold text-[#174b83]">Semua jadwal <ArrowRight size={15} className="inline"/></Link></div><div className="mt-8"><DoctorScheduleList/></div></div></section>
-
-    <section className="mx-auto grid max-w-7xl gap-10 px-4 py-16 sm:px-6 md:grid-cols-2 md:items-center lg:px-8"><div><p className="text-xs font-bold uppercase tracking-[0.2em] text-blue-700">Galeri klinik</p><h2 className="mt-3 text-3xl font-black text-slate-900">Kenali suasana Klinik Fenida</h2><p className="mt-4 leading-8 text-slate-600">Lihat dokumentasi tampak depan klinik, aktivitas pelayanan, dan ruang pemeriksaan.</p><Link href="/galeri" className="mt-6 inline-flex items-center gap-2 rounded-full border border-slate-300 px-5 py-3 text-sm font-bold text-slate-700 hover:border-blue-300 hover:text-blue-800">Lihat galeri <ArrowRight size={16}/></Link></div><div className="grid grid-cols-2 gap-3"><Image src="/images/clinic-activity.webp" alt="Aktivitas pelayanan Klinik Fenida" width={600} height={450} className="h-48 w-full rounded-2xl object-cover"/><Image src="/images/clinic-examination.webp" alt="Ruang pemeriksaan Klinik Fenida" width={600} height={450} className="mt-8 h-48 w-full rounded-2xl object-cover"/></div></section>
-
-    <section className="bg-[#fffbea] py-14"><div className="mx-auto grid max-w-7xl items-center gap-8 px-4 sm:px-6 md:grid-cols-[.8fr_1.2fr] lg:px-8"><div><p className="text-xs font-bold uppercase tracking-[0.2em] text-amber-700">Akreditasi</p><h2 className="mt-3 text-3xl font-black text-slate-900">Komitmen terhadap mutu pelayanan</h2><p className="mt-4 leading-7 text-slate-600">Dokumen sertifikat akreditasi Klinik Fenida dapat dilihat sebagai informasi pendukung profil klinik. Detail nomor dan masa berlaku perlu dikonfirmasi sebelum digunakan sebagai informasi resmi.</p></div><div className="overflow-hidden rounded-2xl border border-amber-200 bg-white p-3 shadow-sm"><Image src="/images/accreditation.webp" alt="Sertifikat akreditasi Klinik Fenida" width={900} height={650} className="max-h-[300px] w-full object-contain"/></div></div></section>
-
-    <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8"><div className="rounded-[2rem] bg-[#174b83] px-7 py-10 text-white sm:px-12 sm:py-12"><div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between"><div><p className="text-xs font-bold uppercase tracking-[0.2em] text-blue-200">Pendaftaran pasien</p><h2 className="mt-3 text-3xl font-black">Rencanakan kunjungan Anda</h2><p className="mt-3 max-w-xl text-sm leading-7 text-blue-100">Isi formulir pendaftaran, pilih dokter, dan dapatkan nomor antrean otomatis.</p></div><Link href="/pendaftaran" className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-white px-6 py-3.5 text-sm font-extrabold text-[#174b83] hover:bg-blue-50">Mulai pendaftaran <ArrowRight size={17}/></Link></div></div></section>
+    <RegistrationCta />
   </>;
 }
