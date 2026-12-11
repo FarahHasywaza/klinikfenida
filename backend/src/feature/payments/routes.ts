@@ -27,9 +27,13 @@ paymentsRoutes.patch("/payments/:id", auth, allowRoles("ADMIN"), async (c) => {
   const methods = ["TUNAI", "TRANSFER", "KARTU", "BPJS", "LAINNYA"];
   const statuses = ["BELUM_BAYAR", "LUNAS", "DITANGGUNG_ASURANSI"];
   if (body?.amount === undefined || Number(body.amount) < 0 || !methods.includes(body.method) || !statuses.includes(body.status)) return jsonError(c, 400, "Data pembayaran tidak valid.");
-  await prisma.payment.updateMany({ where: { id }, data: {
-    amount: Number(body.amount), method: body.method, status: body.status, paidAt: body.status === "LUNAS" ? new Date() : null,
-  } });
-  await audit(prisma, c.get("user").id, "UPDATE_PAYMENT", "payments", id, `Pembayaran ${body.status}`);
+  const userId = c.get("user").id;
+  const found = await prisma.$transaction(async (tx) => {
+    const { count } = await tx.payment.updateMany({ where: { id }, data: { amount: Number(body.amount), method: body.method, status: body.status, paidAt: body.status === "LUNAS" ? new Date() : null } });
+    if (!count) return false;
+    await audit(tx, userId, "UPDATE_PAYMENT", "payments", id, `Pembayaran ${body.status}`);
+    return true;
+  });
+  if (!found) return jsonError(c, 404, "Pembayaran tidak ditemukan.");
   return c.json({ success: true, message: "Pembayaran diperbarui." });
 });

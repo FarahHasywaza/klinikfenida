@@ -10,8 +10,17 @@ reportsRoutes.get("/reports/:type", auth, allowRoles("ADMIN", "CLINIC_HEAD"), as
   const type = c.req.param("type");
   const from = c.req.query("from");
   const to = c.req.query("to");
-  const range = from && to ? { gte: new Date(from), lte: new Date(to) } : undefined;
-  if (range && (!Number.isFinite(+range.gte) || !Number.isFinite(+range.lte))) return jsonError(c, 400, "Tanggal laporan tidak valid.");
+  let range: { gte: Date; lte: Date } | undefined;
+  if (from !== undefined || to !== undefined) {
+    const parse = (value: string | undefined) => {
+      if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+      const date = new Date(value);
+      return Number.isFinite(+date) && date.toISOString().slice(0, 10) === value ? date : null;
+    };
+    const gte = parse(from), lte = parse(to);
+    if (!gte || !lte || gte > lte) return jsonError(c, 400, "Rentang tanggal laporan tidak valid.");
+    range = { gte, lte };
+  }
   const registrationRelation = range ? { registrationDate: range } : undefined;
 
   if (type === "patients") {

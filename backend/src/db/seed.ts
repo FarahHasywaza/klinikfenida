@@ -1,4 +1,13 @@
-import { db } from "./client";
+import "dotenv/config";
+
+const database = URL.parse(process.env.DATABASE_URL ?? "");
+if (process.env.NODE_ENV !== "development" || !database ||
+  !["postgres:", "postgresql:"].includes(database.protocol) ||
+  !["localhost", "127.0.0.1", "[::1]"].includes(database.hostname) || database.search) {
+  throw new Error("Seed demo hanya boleh dijalankan pada database PostgreSQL lokal dalam mode development (tanpa parameter URL).");
+}
+
+const { db } = await import("./client");
 
 async function findDoctor(fullName: string) {
   const existing = await db.doctor.findFirst({ where: { fullName } });

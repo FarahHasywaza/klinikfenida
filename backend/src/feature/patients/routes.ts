@@ -27,7 +27,13 @@ patientsRoutes.patch("/patients/:id", auth, allowRoles("ADMIN", "MEDICAL_RECORDS
   const body = await c.req.json().catch(() => null) as any;
   if (!body?.name || !body?.address || !body?.phone) return jsonError(c, 400, "Nama, alamat, dan nomor telepon wajib diisi.");
   if (typeof body.gender !== "string") return jsonError(c, 400, "Jenis kelamin tidak valid.");
-  await prisma.patient.updateMany({ where: { id }, data: { fullName: body.name, address: body.address, phone: body.phone, age: Number(body.age), gender: body.gender } });
-  await audit(prisma, c.get("user").id, "UPDATE", "patients", id, "Memperbarui biodata pasien");
+  const userId = c.get("user").id;
+  const found = await prisma.$transaction(async (tx) => {
+    const { count } = await tx.patient.updateMany({ where: { id }, data: { fullName: body.name, address: body.address, phone: body.phone, age: Number(body.age), gender: body.gender } });
+    if (!count) return false;
+    await audit(tx, userId, "UPDATE", "patients", id, "Memperbarui biodata pasien");
+    return true;
+  });
+  if (!found) return jsonError(c, 404, "Pasien tidak ditemukan.");
   return c.json({ success: true, message: "Data pasien diperbarui." });
 });

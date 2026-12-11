@@ -95,7 +95,13 @@ registrationsRoutes.patch("/registrations/:id/status", auth, allowRoles("ADMIN")
   const body = await c.req.json().catch(() => null) as any;
   const allowed = ["MENUNGGU", "DIKONFIRMASI", "SELESAI", "DIBATALKAN"];
   if (!allowed.includes(body?.status)) return jsonError(c, 400, "Status pendaftaran tidak valid.");
-  await prisma.registration.updateMany({ where: { id }, data: { status: body.status } });
-  await audit(prisma, c.get("user").id, "UPDATE_STATUS", "registrations", id, `Status menjadi ${body.status}`);
+  const userId = c.get("user").id;
+  const found = await prisma.$transaction(async (tx) => {
+    const { count } = await tx.registration.updateMany({ where: { id }, data: { status: body.status } });
+    if (!count) return false;
+    await audit(tx, userId, "UPDATE_STATUS", "registrations", id, `Status menjadi ${body.status}`);
+    return true;
+  });
+  if (!found) return jsonError(c, 404, "Pendaftaran tidak ditemukan.");
   return c.json({ success: true, message: "Status pendaftaran diperbarui." });
 });
