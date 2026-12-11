@@ -22,13 +22,17 @@ examinationsRoutes.post("/examinations", auth, allowRoles("DOCTOR"), async (c) =
 
   try {
     const examinationId = await prisma.$transaction(async (tx) => {
+      const { count } = await tx.registration.updateMany({
+        where: { id: registration.id, doctorId: user.doctorId!, status: { not: "DIBATALKAN" }, examinations: null },
+        data: { status: "SELESAI" },
+      });
+      if (!count) return null;
       const exam = await tx.examination.create({ data: {
         registrationId: registration.id, patientId: registration.patientId, doctorId: user.doctorId!,
         result: body.result, diagnosis: body.diagnosis, action: body.action, therapy: body.therapy ?? null,
       } });
       await tx.medicalRecord.create({ data: { patientId: registration.patientId, examinationId: exam.id,
         summary: `Diagnosis: ${body.diagnosis}. Tindakan: ${body.action}.` } });
-      await tx.registration.update({ where: { id: registration.id }, data: { status: "SELESAI" } });
       await tx.queue.updateMany({ where: { registrationId: registration.id }, data: { status: "SELESAI" } });
       await tx.payment.updateMany({ where: { registrationId: registration.id }, data: { examinationId: exam.id } });
       if (prescriptionItems.length) {
@@ -46,6 +50,7 @@ examinationsRoutes.post("/examinations", auth, allowRoles("DOCTOR"), async (c) =
         entityId: exam.id, detail: `Pendaftaran ${registration.id}` } });
       return exam.id;
     });
+    if (examinationId === null) return jsonError(c, 409, "Pendaftaran dibatalkan atau tidak lagi dapat diperiksa.");
     return c.json({ success: true, message: "Pemeriksaan, rekam medis, dan data tindak lanjut berhasil disimpan.", data: { id: examinationId } }, 201);
   } catch (error) {
     console.error(error);

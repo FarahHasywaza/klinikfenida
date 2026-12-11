@@ -4,9 +4,30 @@ import { test } from "bun:test";
 const testUrl = process.env.TEST_DATABASE_URL;
 const integration = testUrl ? test : test.skip;
 
+test("JWT configuration rejects a missing, weak, or sample secret", () => {
+  for (const [value, expected] of [["", 1], ["short", 1], ["development-only-change-this-secret-32-chars", 1], ["replace-with-a-random-secret-at-least-32-characters-long", 1], [crypto.randomUUID(), 0]] as const) {
+    const result = Bun.spawnSync([process.execPath, "--no-env-file", "-e", 'await import("./config/auth.ts")'], {
+      cwd: import.meta.dir, env: { ...process.env, JWT_SECRET: value },
+    });
+    assert.equal(result.exitCode, expected);
+    if (expected) assert.match(result.stderr.toString(), /JWT_SECRET/);
+  }
+});
+
+test("demo seed refuses production and non-local databases before importing the client", () => {
+  for (const [NODE_ENV, DATABASE_URL] of [["production", "postgresql://localhost/clinic"], ["development", "postgresql://remote.invalid/clinic"], ["development", "postgresql://localhost/clinic?host=remote.invalid"]]) {
+    const result = Bun.spawnSync([process.execPath, "--no-env-file", "db/seed.ts"], {
+      cwd: import.meta.dir, env: { ...process.env, NODE_ENV, DATABASE_URL },
+    });
+    assert.equal(result.exitCode, 1);
+    assert.match(result.stderr.toString(), /Seed demo hanya boleh/);
+  }
+});
+
 integration("Prisma/PostgreSQL preserves API, transactions, dates and access control", async () => {
   assert(testUrl && new URL(testUrl).pathname.endsWith("_test"), "Use a disposable database ending in _test");
   process.env.DATABASE_URL = testUrl;
+  process.env.JWT_SECRET = crypto.randomUUID();
   const { db } = await import("./db/client");
   const { app } = await import("./index");
   const suffix = crypto.randomUUID().slice(0, 8);
@@ -69,6 +90,14 @@ integration("Prisma/PostgreSQL preserves API, transactions, dates and access con
     assert(medical && medical.verificationStatus === "BELUM_DIVERIFIKASI");
     await request(`medical-records/${medical.id}`, records, "PATCH", { verified: true, summary: "Verified test" });
     assert.equal((await db.medicalRecord.findUniqueOrThrow({ where: { id: medical.id } })).verificationStatus, "TERVERIFIKASI");
+    await request(`medical-records/${medical.id}`, records, "PATCH", { verified: "false" }, 400);
+    await request(`medical-records/${medical.id}`, records, "PATCH", { summary: "Edited summary" });
+    await request(`medical-records/${medical.id}`, records, "PATCH", { verified: false });
+    const edited = await db.medicalRecord.findUniqueOrThrow({ where: { id: medical.id } });
+    assert.equal(edited.summary, "Edited summary");
+    assert.equal(edited.verificationStatus, "BELUM_DIVERIFIKASI");
+    await request("medical-records/2147483647", records, "PATCH", { verified: true }, 404);
+    assert.equal(await db.auditLog.count({ where: { entity: "medical_records", entityId: 2147483647 } }), 0);
     assert((await request("prescriptions", medic)).data.find((p: any) => p.examinationId === exam.id).items[0].drugName === "Test drug");
     assert((await request("referrals", medic)).data.some((r: any) => r.destination === "Test hospital"));
     const payments = (await request("payments", admin)).data;
@@ -78,6 +107,12 @@ integration("Prisma/PostgreSQL preserves API, transactions, dates and access con
     await request(`payments/${payment.id}`, admin, "PATCH", { amount: 12345.67, method: "TUNAI", status: "LUNAS" });
     const summary = (await request("dashboard/summary", admin)).data;
     assert(summary.paidToday >= 12345.67);
+    for (const query of [`from=${date}`, "from=&to=", "from=2099-02-30&to=2099-03-02", "from=2099-03-02&to=2099-03-01"]) {
+      await request(`reports/medical-records?${query}`, admin, "GET", undefined, 400);
+    }
+    const cancelled = queues.find((q: any) => q.registrationCode === registrations[3].data.registrationCode);
+    await request(`registrations/${cancelled.registrationId}/status`, admin, "PATCH", { status: "DIBATALKAN" });
+    await request("examinations", medic, "POST", { ...examBody, registrationId: cancelled.registrationId }, 409);
     for (const type of ["patients", "services", "payments", "medical-records"]) {
       const report = (await request(`reports/${type}?from=${date}&to=${date}`, admin)).data;
       assert(report.length > 0);

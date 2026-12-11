@@ -52,7 +52,13 @@ queuesRoutes.patch("/queues/:id", auth, allowRoles("ADMIN"), async (c) => {
   const body = await c.req.json().catch(() => null) as any;
   const allowed = ["MENUNGGU", "DIPANGGIL", "DIPERIKSA", "SELESAI", "DILEWATI"];
   if (!allowed.includes(body?.status)) return jsonError(c, 400, "Status antrean tidak valid.");
-  await prisma.queue.updateMany({ where: { id }, data: { status: body.status, calledAt: body.status === "DIPANGGIL" ? new Date() : undefined } });
-  await audit(prisma, c.get("user").id, "UPDATE_STATUS", "queues", id, `Status antrean menjadi ${body.status}`);
+  const userId = c.get("user").id;
+  const found = await prisma.$transaction(async (tx) => {
+    const { count } = await tx.queue.updateMany({ where: { id }, data: { status: body.status, calledAt: body.status === "DIPANGGIL" ? new Date() : undefined } });
+    if (!count) return false;
+    await audit(tx, userId, "UPDATE_STATUS", "queues", id, `Status antrean menjadi ${body.status}`);
+    return true;
+  });
+  if (!found) return jsonError(c, 404, "Antrean tidak ditemukan.");
   return c.json({ success: true, message: "Status antrean diperbarui." });
 });
