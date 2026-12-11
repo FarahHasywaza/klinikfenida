@@ -63,9 +63,13 @@ integration("Prisma/PostgreSQL preserves API, transactions, dates and access con
     const registrationBody = { registrationDate: date, name: `Patient ${suffix}`, gender: "PEREMPUAN", age: 30,
       address: "Test address", phone: "0800000000", complaint: "Test complaint", doctorId: doctor.id, payerType: "UMUM" };
     await request("public/registrations", undefined, "POST", { ...registrationBody, registrationDate: "2099-02-30" }, 400);
+    for (const invalid of [{ name: "  " }, { age: true }, { phone: "0".repeat(31) }, { payerType: "ASURANSI_LAIN", insurerName: "  " }]) {
+      await request("public/registrations", undefined, "POST", { ...registrationBody, ...invalid }, 400);
+    }
     const registrations = await Promise.all(Array.from({ length: 4 }, () => request("public/registrations", undefined, "POST", registrationBody, 201)));
     assert.equal(new Set(registrations.map((r) => r.data.queueNumber)).size, 4);
     const registered = registrations[0].data;
+    assert.equal(registered.doctorName, doctor.fullName);
     const queues = (await request(`queues?date=${date}`, admin)).data;
     const queue = queues.find((q: any) => q.registrationCode === registered.registrationCode);
     assert(queue && queue.queueDate === date && queue.patientName === registrationBody.name);
@@ -104,6 +108,9 @@ integration("Prisma/PostgreSQL preserves API, transactions, dates and access con
     const payment = payments.find((p: any) => p.registrationCode === registered.registrationCode);
     assert.equal(typeof payment.amount, "number");
     assert.equal(payment.registrationDate, date);
+    for (const amount of [null, "100", -1, 1.001, 10_000_000_000]) {
+      await request(`payments/${payment.id}`, admin, "PATCH", { amount, method: "TUNAI", status: "LUNAS" }, 400);
+    }
     await request(`payments/${payment.id}`, admin, "PATCH", { amount: 12345.67, method: "TUNAI", status: "LUNAS" });
     const summary = (await request("dashboard/summary", admin)).data;
     assert(summary.paidToday >= 12345.67);
@@ -112,6 +119,13 @@ integration("Prisma/PostgreSQL preserves API, transactions, dates and access con
     }
     const cancelled = queues.find((q: any) => q.registrationCode === registrations[3].data.registrationCode);
     await request(`registrations/${cancelled.registrationId}/status`, admin, "PATCH", { status: "DIBATALKAN" });
+    assert.equal((await db.queue.findUniqueOrThrow({ where: { id: cancelled.id } })).status, "DILEWATI");
+    assert(!(await request(`queues?date=${date}`, admin)).data.some((q: any) => q.id === cancelled.id));
+    assert(!(await request(`queues?date=${date}`, medic)).data.some((q: any) => q.id === cancelled.id));
+    assert.equal((await request("dashboard/summary", admin)).data.activeQueues, summary.activeQueues - 1);
+    await request(`queues/${cancelled.id}`, admin, "PATCH", { status: "DIPANGGIL" }, 409);
+    await request(`registrations/${cancelled.registrationId}/status`, admin, "PATCH", { status: "DIKONFIRMASI" }, 409);
+    await request(`registrations/${queue.registrationId}/status`, admin, "PATCH", { status: "DIBATALKAN" }, 409);
     await request("examinations", medic, "POST", { ...examBody, registrationId: cancelled.registrationId }, 409);
     for (const type of ["patients", "services", "payments", "medical-records"]) {
       const report = (await request(`reports/${type}?from=${date}&to=${date}`, admin)).data;

@@ -27,9 +27,15 @@
       const user = { id: 1, name: "Pengguna Uji", username: "mock", role, doctorId: 7 };
       const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date());
       const midnightWib = new Date(`${today}T00:00:00+07:00`).toISOString();
+      let finishServiceReport;
+      let finishPaymentReport;
+      const serviceReport = new Promise((resolve) => { finishServiceReport = resolve; });
+      const paymentReport = new Promise((resolve) => { finishPaymentReport = resolve; });
       win.fetch = ((nextFetch) => async (url, options) => {
         const endpoint = new URL(url, win.location.href).pathname.split("/api/v1")[1];
         if (!endpoint) return nextFetch(url, options);
+        if (endpoint === "/reports/services") return win.Response.json({ success: true, data: await serviceReport });
+        if (endpoint === "/reports/payments") return win.Response.json({ success: true, data: await paymentReport });
         const data = {
           "/auth/login": { token: "mock-token", user },
           "/auth/me": user,
@@ -37,6 +43,7 @@
           "/registrations": [{ id: 1, patientName: "Pasien Uji", registrationCode: "REG-1", doctorName: "Dokter Uji", registrationDate: today, status: "MENUNGGU" }],
           "/queues": [{ id: 1, doctorId: 7, queueNumber: "A01", patientName: "Pasien Uji", queueDate: today, status: "MENUNGGU" }, { id: 2, doctorId: 8, patientName: "Pasien Dokter Lain", queueDate: today, status: "MENUNGGU" }],
           "/prescriptions": [{ id: 1, patientName: "Pasien Uji", createdAt: midnightWib }],
+          "/reports/patients": [{ namaPasien: "Baris laporan pasien" }],
         }[endpoint] ?? [];
         return win.Response.json({ success: true, data });
       })(win.fetch.bind(win));
@@ -89,6 +96,22 @@
       await waitFor(() => win.getComputedStyle(doc.querySelector("aside")).display !== "none", `${role}: desktop sidebar not visible`);
       assert(doc.querySelector('aside nav button[aria-current="page"]').textContent === expected, `${role}: selected menu missing`);
       assert(doc.documentElement.scrollWidth <= 1024, `${role}: desktop horizontal overflow`);
+      if (role === "ADMIN") {
+        Array.from(doc.querySelectorAll("aside nav button")).find((button) => button.textContent.includes("Cetak Laporan")).click();
+        await waitFor(() => main.textContent.includes("Baris laporan pasien"), "Patient report did not load");
+        const selector = main.querySelector('[aria-label="Jenis laporan"]');
+        const exportButton = () => Array.from(main.querySelectorAll("button")).find((button) => button.textContent.includes("Export Excel"));
+        const selectReport = (type) => { selector.value = type; selector.dispatchEvent(new win.Event("change", { bubbles: true })); };
+        assert(!exportButton().disabled, "Loaded report could not be exported");
+        selectReport("services");
+        await waitFor(() => exportButton().disabled && !main.textContent.includes("Baris laporan pasien"), "Previous report remains exportable while loading");
+        selectReport("payments");
+        finishPaymentReport([{ invoice: "Invoice laporan uji" }]);
+        await waitFor(() => main.textContent.includes("Invoice laporan uji") && !exportButton().disabled, "Payment report did not load");
+        finishServiceReport([{ diagnosis: "Respons laporan kedaluwarsa" }]);
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        assert(!main.textContent.includes("Respons laporan kedaluwarsa") && main.textContent.includes("Invoice laporan uji"), "Late response replaced the current report");
+      }
     } finally {
       frame.remove();
     }

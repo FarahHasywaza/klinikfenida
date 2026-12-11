@@ -22,7 +22,7 @@ dashboardRoutes.get("/dashboard/summary", auth, allowRoles("ADMIN", "DOCTOR", "C
     prisma.patient.count({ where: { id: { notIn: patients } } }),
     prisma.registration.count({ where: { id: { notIn: registrations }, registrationDate: date, ...doctor } }),
     prisma.queue.count({ where: { id: { notIn: queues }, queueDate: date, status: { in: ["MENUNGGU", "DIPANGGIL", "DIPERIKSA"] },
-      registrationRelation: doctor } }),
+      registrationRelation: { ...doctor, status: { notIn: ["DIBATALKAN", "SELESAI"] } } } }),
     prisma.examination.count({ where: { examinationDate: day, ...doctor } }),
     prisma.payment.aggregate({ where: { id: { notIn: payments }, status: "LUNAS", paidAt: day }, _sum: { amount: true } }),
   ]);

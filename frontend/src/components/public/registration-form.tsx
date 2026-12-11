@@ -4,7 +4,6 @@ import { useEffect, useState, type FormEvent } from "react";
 import { CheckCircle2, ClipboardCheck, Download, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { apiFetch, apiPost } from "@/lib/api-client";
-import { doctorDirectory } from "@/constants/clinic";
 
 type Doctor = { id: number; name: string; specialty: string };
 type RegistrationResult = {
@@ -12,6 +11,7 @@ type RegistrationResult = {
   registrationCode: string;
   queueNumber: string;
   registrationDate: string;
+  doctorName: string;
   status: string;
 };
 type RegistrationFormState = {
@@ -117,8 +117,10 @@ function downloadQueueTicket(result: RegistrationResult, form: RegistrationFormS
 }
 
 export function RegistrationForm() {
-  const [doctors, setDoctors] = useState<Doctor[]>(doctorDirectory);
+  const [doctors, setDoctors] = useState<Doctor[] | null>(null);
   const [loading, setLoading] = useState(false);
+  const [doctorError, setDoctorError] = useState("");
+  const [doctorReload, setDoctorReload] = useState(0);
   const [error, setError] = useState("");
   const [result, setResult] = useState<RegistrationResult | null>(null);
   const [form, setForm] = useState<RegistrationFormState>({
@@ -135,15 +137,18 @@ export function RegistrationForm() {
   });
 
   useEffect(() => {
-    apiFetch<Doctor[]>("/public/doctors")
+    const controller = new AbortController();
+    apiFetch<Doctor[]>("/public/doctors", { signal: controller.signal })
       .then((items) => {
+        if (controller.signal.aborted) return;
         setDoctors(items);
-        if (items.length) {
-          setForm((current) => ({ ...current, doctorId: current.doctorId || String(items[0].id) }));
-        }
+        setForm((current) => ({ ...current, doctorId: items.some((item) => String(item.id) === current.doctorId) ? current.doctorId : "" }));
       })
-      .catch(() => setForm((current) => ({ ...current, doctorId: current.doctorId || "1" })));
-  }, []);
+      .catch(() => {
+        if (!controller.signal.aborted) setDoctorError("Daftar dokter gagal dimuat. Coba lagi sebelum mendaftar.");
+      });
+    return () => controller.abort();
+  }, [doctorReload]);
 
   function update(key: keyof RegistrationFormState, value: string) {
     setForm((current) => ({ ...current, [key]: value }));
@@ -151,6 +156,7 @@ export function RegistrationForm() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (loading || !doctors?.some((doctor) => String(doctor.id) === form.doctorId)) return;
     setError("");
     setLoading(true);
     try {
@@ -168,7 +174,6 @@ export function RegistrationForm() {
     }
   }
 
-  const selectedDoctorName = doctors.find((doctor) => String(doctor.id) === form.doctorId)?.name ?? "Dokter Klinik Fenida";
 
   if (result) {
     return (
@@ -188,13 +193,13 @@ export function RegistrationForm() {
             <div><p className="text-slate-400">Kode pasien</p><p className="mt-1 font-bold text-slate-800">{result.patientCode}</p></div>
             <div><p className="text-slate-400">Kode pendaftaran</p><p className="mt-1 font-bold text-slate-800">{result.registrationCode}</p></div>
             <div><p className="text-slate-400">Tanggal kunjungan</p><p className="mt-1 font-bold text-slate-800">{result.registrationDate}</p></div>
-            <div><p className="text-slate-400">Dokter tujuan</p><p className="mt-1 font-bold text-slate-800">{selectedDoctorName}</p></div>
+            <div><p className="text-slate-400">Dokter tujuan</p><p className="mt-1 font-bold text-slate-800">{result.doctorName}</p></div>
             <div><p className="text-slate-400">Status</p><p className="mt-1 font-bold text-amber-700">Menunggu konfirmasi</p></div>
           </div>
         </div>
         <Button
           type="button"
-          onClick={() => downloadQueueTicket(result, form, selectedDoctorName)}
+          onClick={() => downloadQueueTicket(result, form, result.doctorName)}
           size="lg"
           className="mt-7 h-auto min-h-11 w-full whitespace-normal"
         >
@@ -248,15 +253,18 @@ export function RegistrationForm() {
         </label>
         <label className="block text-sm font-semibold text-slate-700">
           Nomor telepon / WhatsApp *
-          <input className={`${fieldClass} mt-2`} type="tel" required placeholder="08xxxxxxxxxx" value={form.phone} onChange={(event) => update("phone", event.target.value)} />
+          <input className={`${fieldClass} mt-2`} type="tel" required maxLength={30} placeholder="08xxxxxxxxxx" value={form.phone} onChange={(event) => update("phone", event.target.value)} />
         </label>
         <label className="block text-sm font-semibold text-slate-700">
           Dokter tujuan *
-          <select className={`${fieldClass} mt-2`} required value={form.doctorId} onChange={(event) => update("doctorId", event.target.value)}>
+          <select className={`${fieldClass} mt-2`} required disabled={loading || !doctors?.length} value={form.doctorId} onChange={(event) => update("doctorId", event.target.value)}>
             <option value="">Pilih dokter</option>
-            {doctors.map((doctor) => <option key={doctor.id} value={doctor.id}>{doctor.name} — {doctor.specialty}</option>)}
+            {doctors?.map((doctor) => <option key={doctor.id} value={doctor.id}>{doctor.name} — {doctor.specialty}</option>)}
           </select>
         </label>
+        {doctorError && <div className="sm:col-span-2"><p role="alert">{doctorError}</p><Button type="button" variant="outline" onClick={() => { setDoctorError(""); setDoctorReload((n) => n + 1); }}>Coba lagi</Button></div>}
+        {!doctorError && !doctors && <p role="status">Memuat daftar dokter...</p>}
+        {doctors?.length === 0 && <p role="status">Belum ada dokter yang tersedia untuk pendaftaran.</p>}
         <label className="block text-sm font-semibold text-slate-700 sm:col-span-2">
           Alamat lengkap *
           <textarea className={`${fieldClass} mt-2 min-h-24 resize-y`} required placeholder="Alamat domisili pasien" value={form.address} onChange={(event) => update("address", event.target.value)} />
@@ -276,7 +284,7 @@ export function RegistrationForm() {
         {form.payerType === "ASURANSI_LAIN" && (
           <label className="block text-sm font-semibold text-slate-700">
             Nama asuransi *
-            <input className={`${fieldClass} mt-2`} required placeholder="Nama perusahaan asuransi" value={form.insurerName} onChange={(event) => update("insurerName", event.target.value)} />
+            <input className={`${fieldClass} mt-2`} required maxLength={120} placeholder="Nama perusahaan asuransi" value={form.insurerName} onChange={(event) => update("insurerName", event.target.value)} />
           </label>
         )}
       </div>
@@ -285,7 +293,7 @@ export function RegistrationForm() {
         <strong>Catatan medis:</strong> Diagnosis, tindakan, dan terapi akan dicatat oleh dokter setelah pemeriksaan. Pasien cukup mengisi keluhan dan informasi kunjungan pada formulir ini.
       </div>
       {error && <div role="alert" className="mt-5 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</div>}
-      <Button type="submit" size="lg" disabled={loading || !form.doctorId} aria-busy={loading} className="mt-7 w-full">
+      <Button type="submit" size="lg" disabled={loading || !doctors?.some((doctor) => String(doctor.id) === form.doctorId)} aria-busy={loading} className="mt-7 w-full">
         {loading ? <><LoaderCircle data-icon="inline-start" aria-hidden="true" className="motion-safe:animate-spin" /> Mengirim pendaftaran...</> : "Kirim pendaftaran"}
       </Button>
       <p className="mt-3 text-center text-[11px] leading-5 text-slate-400">

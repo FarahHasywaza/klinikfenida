@@ -1,4 +1,4 @@
-import { archivedIds, audit } from "../../db/queries";
+import { archivedIds, audit, retryTransaction } from "../../db/queries";
 import { Hono } from "hono";
 import { allowRoles, auth } from "../../middlewares/auth";
 import type { AppEnv } from "../../types/context";
@@ -25,11 +25,12 @@ queuesRoutes.get("/queues", auth, allowRoles("ADMIN", "DOCTOR", "CLINIC_HEAD"), 
   if (user.role === "DOCTOR" && !user.doctorId) {
     return jsonError(c, 403, "Akun dokter belum terhubung dengan profil dokter. Hubungi administrator.");
   }
+  const dates = { today, upcoming: { gte: today }, all: undefined } as const;
   const rows = await prisma.queue.findMany({
     where: {
       id: { notIn: await archivedIds(prisma, "queues") },
-      queueDate: day ?? (range === "today" ? today : range === "upcoming" ? { gte: today } : undefined),
-      registrationRelation: user.role === "DOCTOR" ? { doctorId: user.doctorId!, status: { in: ["MENUNGGU", "DIKONFIRMASI", "SELESAI"] } } : undefined,
+      queueDate: day ?? dates[range as keyof typeof dates],
+      registrationRelation: { status: { not: "DIBATALKAN" }, ...(user.role === "DOCTOR" ? { doctorId: user.doctorId! } : {}) },
     },
     include: { registrationRelation: { include: { patientRelation: true, doctorRelation: true } } },
     orderBy: [{ queueDate: "asc" }, { prefix: "asc" }, { id: "asc" }],
@@ -49,16 +50,21 @@ queuesRoutes.get("/queues", auth, allowRoles("ADMIN", "DOCTOR", "CLINIC_HEAD"), 
 queuesRoutes.patch("/queues/:id", auth, allowRoles("ADMIN"), async (c) => {
   const prisma = c.get("prisma");
   const id = Number(c.req.param("id"));
+  if (!Number.isInteger(id) || id <= 0 || id > 2147483647) return jsonError(c, 400, "ID antrean tidak valid.");
   const body = await c.req.json().catch(() => null) as any;
   const allowed = ["MENUNGGU", "DIPANGGIL", "DIPERIKSA", "SELESAI", "DILEWATI"];
   if (!allowed.includes(body?.status)) return jsonError(c, 400, "Status antrean tidak valid.");
   const userId = c.get("user").id;
-  const found = await prisma.$transaction(async (tx) => {
-    const { count } = await tx.queue.updateMany({ where: { id }, data: { status: body.status, calledAt: body.status === "DIPANGGIL" ? new Date() : undefined } });
-    if (!count) return false;
+  const result = await retryTransaction(() => prisma.$transaction(async (tx) => {
+    const { count } = await tx.queue.updateMany({
+      where: { id, status: { not: "SELESAI" }, registrationRelation: { status: { notIn: ["DIBATALKAN", "SELESAI"] } } },
+      data: { status: body.status, calledAt: body.status === "DIPANGGIL" ? new Date() : undefined },
+    });
+    if (!count) return await tx.queue.findUnique({ where: { id }, select: { id: true } }) ? "closed" : "missing";
     await audit(tx, userId, "UPDATE_STATUS", "queues", id, `Status antrean menjadi ${body.status}`);
-    return true;
-  });
-  if (!found) return jsonError(c, 404, "Antrean tidak ditemukan.");
+    return "ok";
+  }, { isolationLevel: "Serializable" }));
+  if (result === "missing") return jsonError(c, 404, "Antrean tidak ditemukan.");
+  if (result === "closed") return jsonError(c, 409, "Antrean sudah selesai atau pendaftarannya dibatalkan.");
   return c.json({ success: true, message: "Status antrean diperbarui." });
 });

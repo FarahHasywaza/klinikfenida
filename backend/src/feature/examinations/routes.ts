@@ -23,7 +23,7 @@ examinationsRoutes.post("/examinations", auth, allowRoles("DOCTOR"), async (c) =
   try {
     const examinationId = await prisma.$transaction(async (tx) => {
       const { count } = await tx.registration.updateMany({
-        where: { id: registration.id, doctorId: user.doctorId!, status: { not: "DIBATALKAN" }, examinations: null },
+        where: { id: registration.id, doctorId: user.doctorId!, status: { in: ["MENUNGGU", "DIKONFIRMASI"] }, examinations: null },
         data: { status: "SELESAI" },
       });
       if (!count) return null;

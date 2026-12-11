@@ -3,8 +3,15 @@ import { Hono } from "hono";
 import { allowRoles, auth } from "../../middlewares/auth";
 import type { AppEnv } from "../../types/context";
 import { jsonError } from "../../utils/http";
+import { z } from "zod";
 
 export const paymentsRoutes = new Hono<AppEnv>();
+
+const paymentInput = z.object({
+  amount: z.number().min(0).max(9_999_999_999.99).multipleOf(0.01),
+  method: z.enum(["TUNAI", "TRANSFER", "KARTU", "BPJS", "LAINNYA"]),
+  status: z.enum(["BELUM_BAYAR", "LUNAS", "DITANGGUNG_ASURANSI"]),
+});
 
 paymentsRoutes.get("/payments", auth, allowRoles("ADMIN", "CLINIC_HEAD"), async (c) => {
   const prisma = c.get("prisma");
@@ -23,13 +30,13 @@ paymentsRoutes.get("/payments", auth, allowRoles("ADMIN", "CLINIC_HEAD"), async 
 paymentsRoutes.patch("/payments/:id", auth, allowRoles("ADMIN"), async (c) => {
   const prisma = c.get("prisma");
   const id = Number(c.req.param("id"));
-  const body = await c.req.json().catch(() => null) as any;
-  const methods = ["TUNAI", "TRANSFER", "KARTU", "BPJS", "LAINNYA"];
-  const statuses = ["BELUM_BAYAR", "LUNAS", "DITANGGUNG_ASURANSI"];
-  if (body?.amount === undefined || Number(body.amount) < 0 || !methods.includes(body.method) || !statuses.includes(body.status)) return jsonError(c, 400, "Data pembayaran tidak valid.");
+  if (!Number.isInteger(id) || id <= 0 || id > 2147483647) return jsonError(c, 400, "ID pembayaran tidak valid.");
+  const input = paymentInput.safeParse(await c.req.json().catch(() => null));
+  if (!input.success) return jsonError(c, 400, "Data pembayaran tidak valid. Nominal harus berupa angka dengan maksimal dua desimal.");
+  const body = input.data;
   const userId = c.get("user").id;
   const found = await prisma.$transaction(async (tx) => {
-    const { count } = await tx.payment.updateMany({ where: { id }, data: { amount: Number(body.amount), method: body.method, status: body.status, paidAt: body.status === "LUNAS" ? new Date() : null } });
+    const { count } = await tx.payment.updateMany({ where: { id }, data: { ...body, paidAt: body.status === "LUNAS" ? new Date() : null } });
     if (!count) return false;
     await audit(tx, userId, "UPDATE_PAYMENT", "payments", id, `Pembayaran ${body.status}`);
     return true;

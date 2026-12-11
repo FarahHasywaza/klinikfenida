@@ -4,6 +4,7 @@ import { allowRoles, auth } from "../../middlewares/auth";
 import type { AppEnv } from "../../types/context";
 import { todayJakarta } from "../../utils/date";
 import { jsonError } from "../../utils/http";
+import { z } from "zod";
 
 export const registrationsRoutes = new Hono<AppEnv>();
 
@@ -13,30 +14,29 @@ function code(prefix: string) {
   return `${prefix}-${stamp}-${random}`;
 }
 
+const registrationInput = z.object({
+  registrationDate: z.iso.date(),
+  name: z.string().trim().min(1).max(150),
+  gender: z.enum(["LAKI_LAKI", "PEREMPUAN"]),
+  age: z.number().int().min(0).max(120),
+  address: z.string().trim().min(1),
+  phone: z.string().trim().min(1).max(30),
+  complaint: z.string().trim().min(1),
+  doctorId: z.number().int().min(1).max(2147483647),
+  payerType: z.enum(["BPJS", "UMUM", "ASURANSI_LAIN"]),
+  insurerName: z.string().trim().max(120).optional(),
+});
+
 registrationsRoutes.post("/public/registrations", async (c) => {
   const prisma = c.get("prisma");
-  const body = await c.req.json().catch(() => null) as any;
-  const required = ["registrationDate", "name", "gender", "age", "address", "phone", "complaint", "doctorId", "payerType"];
-  if (!body || required.some((key) => body[key] === undefined || body[key] === null || body[key] === "")) return jsonError(c, 400, "Lengkapi seluruh data wajib sebelum mengirim pendaftaran.");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(body.registrationDate))) return jsonError(c, 400, "Tanggal pendaftaran tidak valid.");
-  if (!Number.isInteger(Number(body.age)) || Number(body.age) < 0 || Number(body.age) > 120) return jsonError(c, 400, "Umur harus berupa angka 0 sampai 120 tahun.");
-  if (!["LAKI_LAKI", "PEREMPUAN"].includes(body.gender)) return jsonError(c, 400, "Jenis kelamin tidak valid.");
-  if (!["BPJS", "UMUM", "ASURANSI_LAIN"].includes(body.payerType)) return jsonError(c, 400, "Jenis pembayaran tidak valid.");
-  const date = String(body.registrationDate);
-  const [year, month, day] = date.split("-").map(Number);
-  const parsedDate = new Date(Date.UTC(year, month - 1, day));
-  if (
-    parsedDate.getUTCFullYear() !== year ||
-    parsedDate.getUTCMonth() !== month - 1 ||
-    parsedDate.getUTCDate() !== day
-  ) {
-    return jsonError(c, 400, "Tanggal kunjungan tidak valid.");
-  }
+  const input = registrationInput.safeParse(await c.req.json().catch(() => null));
+  if (!input.success) return jsonError(c, 400, `Data pendaftaran tidak valid: ${input.error.issues[0].path.join(".") || "formulir"}.`);
+  const body = input.data;
+  const { registrationDate: date, doctorId } = body;
+  const parsedDate = new Date(date);
   if (date < todayJakarta()) return jsonError(c, 400, "Tanggal pendaftaran tidak boleh mendahului tanggal hari ini.");
-  if (body.payerType === "ASURANSI_LAIN" && !String(body.insurerName ?? "").trim()) return jsonError(c, 400, "Nama asuransi wajib diisi untuk kategori asuransi lain.");
-  const doctorId = Number(body.doctorId);
-  if (!Number.isInteger(doctorId) || doctorId <= 0) return jsonError(c, 400, "Dokter tujuan tidak valid.");
-  const doctor = await prisma.doctor.findUnique({ where: { id: doctorId }, select: { specialty: true, isActive: true } });
+  if (body.payerType === "ASURANSI_LAIN" && !body.insurerName) return jsonError(c, 400, "Nama asuransi wajib diisi untuk kategori asuransi lain.");
+  const doctor = await prisma.doctor.findUnique({ where: { id: doctorId }, select: { fullName: true, specialty: true, isActive: true } });
   if (!doctor?.isActive) return jsonError(c, 404, "Dokter tidak ditemukan atau tidak aktif.");
   // Pendaftaran boleh dilakukan kapan saja untuk hari ini atau tanggal mendatang.
   // Ketersediaan hari/jam praktik dikonfirmasi petugas klinik, bukan dibatasi saat mengisi formulir.
@@ -46,12 +46,12 @@ registrationsRoutes.post("/public/registrations", async (c) => {
       const patientCode = code("PSN");
       const registrationCode = code("REG");
       const patient = await tx.patient.create({ data: {
-        patientCode, fullName: String(body.name).trim(), gender: body.gender, age: Number(body.age),
-        phone: String(body.phone).trim(), address: String(body.address).trim(),
+        patientCode, fullName: body.name, gender: body.gender, age: body.age,
+        phone: body.phone, address: body.address,
       } });
       const registration = await tx.registration.create({ data: {
         registrationCode, patientId: patient.id, doctorId, registrationDate: parsedDate,
-        complaint: String(body.complaint).trim(), payerType: body.payerType,
+        complaint: body.complaint, payerType: body.payerType,
         insurerName: body.payerType === "ASURANSI_LAIN" ? (body.insurerName || null) : null,
       } });
       const prefix = doctor.specialty.toLowerCase().includes("gigi") ? "G" : "A";
@@ -63,7 +63,7 @@ registrationsRoutes.post("/public/registrations", async (c) => {
       const queueNumber = prefix + "-" + String(counter.lastNumber).padStart(3, "0");
       await tx.queue.create({ data: { registrationId: registration.id, queueDate: parsedDate, prefix, queueNumber } });
       await tx.payment.create({ data: { registrationId: registration.id, invoiceCode: code("INV") } });
-      return { patientCode, registrationCode, queueNumber, registrationDate: date, status: "MENUNGGU" };
+      return { patientCode, registrationCode, queueNumber, registrationDate: date, doctorName: doctor.fullName, status: "MENUNGGU" };
     }), true);
     return c.json({ success: true, message: "Pendaftaran berhasil.", data }, 201);
   } catch (error) {
@@ -92,16 +92,27 @@ registrationsRoutes.get("/registrations", auth, allowRoles("ADMIN", "DOCTOR", "C
 registrationsRoutes.patch("/registrations/:id/status", auth, allowRoles("ADMIN"), async (c) => {
   const prisma = c.get("prisma");
   const id = Number(c.req.param("id"));
-  const body = await c.req.json().catch(() => null) as any;
-  const allowed = ["MENUNGGU", "DIKONFIRMASI", "SELESAI", "DIBATALKAN"];
-  if (!allowed.includes(body?.status)) return jsonError(c, 400, "Status pendaftaran tidak valid.");
+  if (!Number.isInteger(id) || id <= 0 || id > 2147483647) return jsonError(c, 400, "ID pendaftaran tidak valid.");
+  const body = await c.req.json().catch(() => null);
+  const input = z.enum(["MENUNGGU", "DIKONFIRMASI", "SELESAI", "DIBATALKAN"]).safeParse(body?.status);
+  if (!input.success) return jsonError(c, 400, "Status pendaftaran tidak valid.");
+  const status = input.data;
   const userId = c.get("user").id;
-  const found = await prisma.$transaction(async (tx) => {
-    const { count } = await tx.registration.updateMany({ where: { id }, data: { status: body.status } });
-    if (!count) return false;
-    await audit(tx, userId, "UPDATE_STATUS", "registrations", id, `Status menjadi ${body.status}`);
-    return true;
-  });
-  if (!found) return jsonError(c, 404, "Pendaftaran tidak ditemukan.");
+  const result = await retryTransaction(() => prisma.$transaction(async (tx) => {
+    const { count } = await tx.registration.updateMany({
+      where: { id, status: { in: ["MENUNGGU", "DIKONFIRMASI"] } }, data: { status },
+    });
+    if (!count) {
+      const current = await tx.registration.findUnique({ where: { id }, select: { status: true } });
+      return !current ? "missing" : current.status === status ? "ok" : "closed";
+    }
+    if (status === "DIBATALKAN" || status === "SELESAI") {
+      await tx.queue.updateMany({ where: { registrationId: id }, data: { status: status === "DIBATALKAN" ? "DILEWATI" : "SELESAI" } });
+    }
+    await audit(tx, userId, "UPDATE_STATUS", "registrations", id, `Status menjadi ${status}`);
+    return "ok";
+  }, { isolationLevel: "Serializable" }));
+  if (result === "missing") return jsonError(c, 404, "Pendaftaran tidak ditemukan.");
+  if (result === "closed") return jsonError(c, 409, "Pendaftaran yang selesai atau dibatalkan tidak dapat diubah.");
   return c.json({ success: true, message: "Status pendaftaran diperbarui." });
 });

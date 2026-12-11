@@ -325,13 +325,11 @@ function DataTable({
   const [page, setPage] = useState(1);
   const totalPages = Math.max(1, Math.ceil(rows.length / pageSize));
 
-  useEffect(() => {
-    setPage((current) => Math.min(current, totalPages));
-  }, [totalPages]);
-
-  useEffect(() => {
+  const [previousRows, setPreviousRows] = useState(rows);
+  if (rows !== previousRows) {
+    setPreviousRows(rows);
     setPage(1);
-  }, [rows]);
+  }
 
   if (!rows.length) return <Empty text={empty}/>;
 
@@ -437,8 +435,6 @@ export function DashboardApp({ role }: { role: Role }) {
   const [prescriptions, setPrescriptions] = useState<AnyRow[]>([]);
   const [referrals, setReferrals] = useState<AnyRow[]>([]);
   const [medicalRecords, setMedicalRecords] = useState<AnyRow[]>([]);
-  const [reportType, setReportType] = useState("patients");
-  const [reportRows, setReportRows] = useState<AnyRow[]>([]);
   const [examTarget, setExamTarget] = useState<AnyRow | null>(null);
   const [patientEdit, setPatientEdit] = useState<AnyRow | null>(null);
   const [patientForm, setPatientForm] = useState({ name: "", gender: "PEREMPUAN", age: "", phone: "", address: "" });
@@ -488,8 +484,14 @@ export function DashboardApp({ role }: { role: Role }) {
     } finally { setLoading(false); }
   }, [role, router]);
 
-  useEffect(() => { refresh(); }, [refresh]);
-  useEffect(() => { const timer = window.setInterval(() => { void refresh(); }, 30000); return () => window.clearInterval(timer); }, [refresh]);
+  useEffect(() => {
+    const initialLoad = window.setTimeout(() => { void refresh(); }, 0);
+    const polling = window.setInterval(() => { void refresh(); }, 30000);
+    return () => {
+      window.clearTimeout(initialLoad);
+      window.clearInterval(polling);
+    };
+  }, [refresh]);
 
   async function act<T>(task: () => Promise<T>, successMessage: string) {
     setBusy(true); setError(""); setNotice("");
@@ -520,22 +522,6 @@ export function DashboardApp({ role }: { role: Role }) {
       () => apiPatch(`/${table}/archive-all`, { archived: true }),
       `Semua ${label} berhasil diarsipkan.`,
     );
-  }
-
-  const loadReport = useCallback(async (type = reportType) => {
-    setBusy(true); setError("");
-    try { const data = await apiFetch<AnyRow[]>(`/reports/${type}`); setReportRows(data); setReportType(type); }
-    catch (err) { setError(err instanceof Error ? err.message : "Laporan gagal dimuat."); }
-    finally { setBusy(false); }
-  }, [reportType]);
-
-  async function exportExcel() {
-    if (!reportRows.length) { setError("Tidak ada data untuk diekspor."); return; }
-    const XLSX = await import("xlsx");
-    const sheet = XLSX.utils.json_to_sheet(reportRows);
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, sheet, "Laporan Klinik");
-    XLSX.writeFile(workbook, `laporan-klinik-fenida-${reportType}-${new Date().toISOString().slice(0, 10)}.xlsx`);
   }
 
   async function submitExamination(event: FormEvent<HTMLFormElement>) {
@@ -631,15 +617,6 @@ export function DashboardApp({ role }: { role: Role }) {
               setView(item.id);
               setSearch("");
               setMobileMenu(false);
-              if (item.id === "reports") void loadReport(reportType);
-              if (role === "CLINIC_HEAD" && ["patients", "services", "payments"].includes(item.id)) {
-                const reportForView: Record<string, string> = {
-                  patients: "patients",
-                  services: "services",
-                  payments: "payments",
-                };
-                void loadReport(reportForView[item.id]);
-              }
             }}
             variant="ghost"
             aria-current={view === item.id ? "page" : undefined}
@@ -689,15 +666,15 @@ export function DashboardApp({ role }: { role: Role }) {
 
         {view === "patients" && role === "ADMIN" && <><Heading eyebrow="Patient management" title="Data Pasien" description="Daftar pasien yang masuk melalui formulir pendaftaran online atau petugas." action={<div className="flex flex-wrap gap-2"><Button variant="outline" size="sm" onClick={() => window.print()}><Printer aria-hidden="true"/> Cetak tabel</Button><Button variant="destructive" size="sm" className="border-rose-200 bg-white hover:bg-rose-50" disabled={busy || !patients.length} onClick={() => void clearAdminTable("patients")}><Trash2 aria-hidden="true"/> Clear All</Button></div>}/><SearchBox value={search} onChange={setSearch} placeholder="Cari nama, kode pasien, atau telepon..."/><Card className="mt-4"><DataTable rows={filteredPatients} columns={[{key:"patientCode",label:"Kode pasien"},{key:"name",label:"Nama pasien",render:(r)=><span className="font-bold text-slate-800">{r.name}</span>},{key:"gender",label:"Jenis kelamin",render:(r)=>r.gender === "LAKI_LAKI" ? "Laki-laki" : "Perempuan"},{key:"age",label:"Umur"},{key:"phone",label:"Telepon"},{key:"address",label:"Alamat"},{key:"createdAt",label:"Terdaftar",render:(r)=>dateText(r.createdAt)}]} renderActions={(r)=><Button variant="outline" size="sm" onClick={()=>{setPatientEdit(r);setPatientForm({name:r.name,gender:r.gender,age:String(r.age),phone:r.phone,address:r.address});}}>Edit</Button>} onDeleteRow={archivePatient}/></Card></>}
 
-        {view === "registrations" && role === "ADMIN" && <><Heading eyebrow="Registration management" title="Pendaftaran Pasien" description="Periksa pendaftaran, dokter tujuan, keluhan, dan status pembiayaan." action={<div className="flex flex-wrap gap-2"><Button variant="outline" size="sm" onClick={() => window.print()}><Printer aria-hidden="true"/> Cetak</Button><Button variant="destructive" size="sm" className="border-rose-200 bg-white hover:bg-rose-50" disabled={busy || !registrations.length} onClick={() => void clearAdminTable("registrations")}><Trash2 aria-hidden="true"/> Clear All</Button></div>}/><SearchBox value={search} onChange={setSearch} placeholder="Cari pasien, kode pendaftaran, atau dokter..."/><Card className="mt-4"><DataTable rows={filteredRegistrations} columns={[{key:"registrationCode",label:"Kode daftar"},{key:"patientName",label:"Pasien",render:(r)=><span className="font-bold text-slate-800">{r.patientName}</span>},{key:"registrationDate",label:"Tanggal",render:(r)=>dateText(r.registrationDate)},{key:"doctorName",label:"Dokter"},{key:"complaint",label:"Keluhan"},{key:"payerType",label:"Pembiayaan"},{key:"queueNumber",label:"Antrean"},{key:"status",label:"Status",render:(r)=><StatusBadge value={r.status}/>}]} renderActions={(r)=><select className="rounded-lg border border-slate-200 px-2 py-1.5 text-[11px]" value={r.status} onChange={(e)=>act(()=>apiPatch(`/registrations/${r.id}/status`,{status:e.target.value}),"Status pendaftaran diperbarui.")}><option value="MENUNGGU">Menunggu</option><option value="DIKONFIRMASI">Dikonfirmasi</option><option value="DIBATALKAN">Dibatalkan</option></select>}/></Card></>}
+        {view === "registrations" && role === "ADMIN" && <><Heading eyebrow="Registration management" title="Pendaftaran Pasien" description="Periksa pendaftaran, dokter tujuan, keluhan, dan status pembiayaan." action={<div className="flex flex-wrap gap-2"><Button variant="outline" size="sm" onClick={() => window.print()}><Printer aria-hidden="true"/> Cetak</Button><Button variant="destructive" size="sm" className="border-rose-200 bg-white hover:bg-rose-50" disabled={busy || !registrations.length} onClick={() => void clearAdminTable("registrations")}><Trash2 aria-hidden="true"/> Clear All</Button></div>}/><SearchBox value={search} onChange={setSearch} placeholder="Cari pasien, kode pendaftaran, atau dokter..."/><Card className="mt-4"><DataTable rows={filteredRegistrations} columns={[{key:"registrationCode",label:"Kode daftar"},{key:"patientName",label:"Pasien",render:(r)=><span className="font-bold text-slate-800">{r.patientName}</span>},{key:"registrationDate",label:"Tanggal",render:(r)=>dateText(r.registrationDate)},{key:"doctorName",label:"Dokter"},{key:"complaint",label:"Keluhan"},{key:"payerType",label:"Pembiayaan"},{key:"queueNumber",label:"Antrean"},{key:"status",label:"Status",render:(r)=><StatusBadge value={r.status}/>}]} renderActions={(r)=><select className="rounded-lg border border-slate-200 px-2 py-1.5 text-[11px]" aria-label="Status pendaftaran" disabled={busy || ["SELESAI", "DIBATALKAN"].includes(r.status)} value={r.status} onChange={(e)=>act(()=>apiPatch(`/registrations/${r.id}/status`,{status:e.target.value}),"Status pendaftaran diperbarui.")}><option value="MENUNGGU">Menunggu</option><option value="DIKONFIRMASI">Dikonfirmasi</option>{r.status === "SELESAI" && <option value="SELESAI">Selesai</option>}<option value="DIBATALKAN">Dibatalkan</option></select>}/></Card></>}
 
         {view === "queues" && role === "ADMIN" && <><Heading eyebrow="Queue management" title="Antrean Pasien" description="Panggil, lewati, atau selesaikan antrean pasien." action={<div className="flex flex-wrap gap-2"><Button variant="outline" size="sm" onClick={() => window.print()}><Printer aria-hidden="true"/> Cetak antrean</Button><Button variant="destructive" size="sm" className="border-rose-200 bg-white hover:bg-rose-50" disabled={busy || !queues.length} onClick={() => void clearAdminTable("queues")}><Trash2 aria-hidden="true"/> Clear All</Button></div>}/><SearchBox value={search} onChange={setSearch} placeholder="Cari nomor antrean atau pasien..."/><Card className="mt-4"><DataTable rows={filteredQueues} columns={[{key:"queueNumber",label:"Nomor antrean",render:(r)=><span className="font-black text-[#174b83]">{r.queueNumber}</span>},{key:"queueDate",label:"Tanggal kunjungan",render:(r)=>dateText(r.queueDate)},{key:"patientName",label:"Nama pasien",render:(r)=><span className="font-bold text-slate-800">{r.patientName}</span>},{key:"doctorName",label:"Dokter"},{key:"age",label:"Umur"},{key:"complaint",label:"Keluhan"},{key:"status",label:"Status",render:(r)=><StatusBadge value={r.status}/>}]} renderActions={(r)=><div className="flex gap-1"><Button disabled={busy || r.status === "SELESAI"} onClick={()=>act(()=>apiPatch(`/queues/${r.id}`,{status:"DIPANGGIL"}),"Pasien dipanggil.")} variant="secondary" size="xs" className="bg-blue-50 text-blue-700 border-transparent hover:bg-blue-100 disabled:opacity-40">Panggil</Button><Button disabled={busy || r.status === "SELESAI"} onClick={()=>act(()=>apiPatch(`/queues/${r.id}`,{status:"DILEWATI"}),"Antrean dilewati.")} variant="secondary" size="xs" className="bg-amber-50 text-amber-700 border-transparent hover:bg-amber-100 disabled:opacity-40">Lewati</Button></div>}/></Card></>}
 
-        {view === "payments" && role === "ADMIN" && <><Heading eyebrow="Billing management" title="Pembayaran" description="Kelola nominal, metode, dan status pembayaran pasien." action={<div className="flex flex-wrap gap-2"><Button variant="outline" size="sm" onClick={() => window.print()}><Printer aria-hidden="true"/> Cetak</Button><Button variant="destructive" size="sm" className="border-rose-200 bg-white hover:bg-rose-50" disabled={busy || !payments.length} onClick={() => void clearAdminTable("payments")}><Trash2 aria-hidden="true"/> Clear All</Button></div>}/><Card><DataTable rows={payments} columns={[{key:"invoiceCode",label:"Invoice"},{key:"patientName",label:"Pasien",render:(r)=><span className="font-bold text-slate-800">{r.patientName}</span>},{key:"payerType",label:"Penjamin"},{key:"amount",label:"Nominal",render:(r)=>currency(r.amount)},{key:"method",label:"Metode"},{key:"status",label:"Status",render:(r)=><StatusBadge value={r.status}/>}]} renderActions={(r)=><div className="flex items-center gap-1"><input aria-label="Nominal pembayaran" className="w-24 rounded-lg border border-slate-200 px-2 py-1.5 text-[11px]" type="number" min="0" value={paymentDrafts[r.id]?.amount ?? String(r.amount ?? 0)} onChange={(e)=>setPaymentDrafts((old)=>({...old,[r.id]:{amount:e.target.value,method:old[r.id]?.method ?? r.method ?? "TUNAI"}}))}/><select aria-label="Metode pembayaran" className="max-w-24 rounded-lg border border-slate-200 px-1 py-1.5 text-[10px]" value={paymentDrafts[r.id]?.method ?? r.method ?? "TUNAI"} onChange={(e)=>setPaymentDrafts((old)=>({...old,[r.id]:{amount:old[r.id]?.amount ?? String(r.amount ?? 0),method:e.target.value}}))}><option value="TUNAI">Tunai</option><option value="TRANSFER">Transfer</option><option value="KARTU">Kartu</option><option value="BPJS">BPJS</option><option value="LAINNYA">Lainnya</option></select><Button disabled={busy} variant="secondary" size="xs" className="bg-emerald-50 text-emerald-700 border-transparent hover:bg-emerald-100" onClick={()=>{const draft=paymentDrafts[r.id]??{amount:String(r.amount??0),method:r.method??"TUNAI"};act(()=>apiPatch(`/payments/${r.id}`,{amount:Number(draft.amount),method:draft.method,status:"LUNAS"}),"Pembayaran ditandai lunas.");}}>Lunas</Button><Button disabled={busy} variant="secondary" size="xs" className="bg-blue-50 text-blue-700 border-transparent hover:bg-blue-100" onClick={()=>{const draft=paymentDrafts[r.id]??{amount:String(r.amount??0),method:r.method??"TUNAI"};act(()=>apiPatch("/payments/" + r.id,{amount:Number(draft.amount),method:draft.method,status:"DITANGGUNG_ASURANSI"}),"Pembayaran dicatat ditanggung asuransi.");}}>Asuransi</Button></div>}/></Card></>}
+        {view === "payments" && role === "ADMIN" && <><Heading eyebrow="Billing management" title="Pembayaran" description="Kelola nominal, metode, dan status pembayaran pasien." action={<div className="flex flex-wrap gap-2"><Button variant="outline" size="sm" onClick={() => window.print()}><Printer aria-hidden="true"/> Cetak</Button><Button variant="destructive" size="sm" className="border-rose-200 bg-white hover:bg-rose-50" disabled={busy || !payments.length} onClick={() => void clearAdminTable("payments")}><Trash2 aria-hidden="true"/> Clear All</Button></div>}/><Card><DataTable rows={payments} columns={[{key:"invoiceCode",label:"Invoice"},{key:"patientName",label:"Pasien",render:(r)=><span className="font-bold text-slate-800">{r.patientName}</span>},{key:"payerType",label:"Penjamin"},{key:"amount",label:"Nominal",render:(r)=>currency(r.amount)},{key:"method",label:"Metode"},{key:"status",label:"Status",render:(r)=><StatusBadge value={r.status}/>}]} renderActions={(r)=><div className="flex items-center gap-1"><input aria-label="Nominal pembayaran" className="w-24 rounded-lg border border-slate-200 px-2 py-1.5 text-[11px]" type="number" min="0" max="9999999999.99" step="0.01" value={paymentDrafts[r.id]?.amount ?? String(r.amount ?? 0)} onChange={(e)=>setPaymentDrafts((old)=>({...old,[r.id]:{amount:e.target.value,method:old[r.id]?.method ?? r.method ?? "TUNAI"}}))}/><select aria-label="Metode pembayaran" className="max-w-24 rounded-lg border border-slate-200 px-1 py-1.5 text-[10px]" value={paymentDrafts[r.id]?.method ?? r.method ?? "TUNAI"} onChange={(e)=>setPaymentDrafts((old)=>({...old,[r.id]:{amount:old[r.id]?.amount ?? String(r.amount ?? 0),method:e.target.value}}))}><option value="TUNAI">Tunai</option><option value="TRANSFER">Transfer</option><option value="KARTU">Kartu</option><option value="BPJS">BPJS</option><option value="LAINNYA">Lainnya</option></select><Button disabled={busy || paymentDrafts[r.id]?.amount === ""} variant="secondary" size="xs" className="bg-emerald-50 text-emerald-700 border-transparent hover:bg-emerald-100" onClick={()=>{const draft=paymentDrafts[r.id]??{amount:String(r.amount??0),method:r.method??"TUNAI"};act(()=>apiPatch(`/payments/${r.id}`,{amount:Number(draft.amount),method:draft.method,status:"LUNAS"}),"Pembayaran ditandai lunas.");}}>Lunas</Button><Button disabled={busy || paymentDrafts[r.id]?.amount === ""} variant="secondary" size="xs" className="bg-blue-50 text-blue-700 border-transparent hover:bg-blue-100" onClick={()=>{const draft=paymentDrafts[r.id]??{amount:String(r.amount??0),method:r.method??"TUNAI"};act(()=>apiPatch("/payments/" + r.id,{amount:Number(draft.amount),method:draft.method,status:"DITANGGUNG_ASURANSI"}),"Pembayaran dicatat ditanggung asuransi.");}}>Asuransi</Button></div>}/></Card></>}
 
         {view === "doctors" && role === "ADMIN" && <><Heading eyebrow="Medical staff" title="Data Dokter" description="Informasi dokter dan jadwal praktik yang terdaftar di sistem."/><Card><DataTable rows={doctors} columns={[{key:"name",label:"Nama dokter",render:(r)=><span className="font-bold text-slate-800">{r.name}</span>},{key:"specialty",label:"Spesialisasi"},{key:"consultationFee",label:"Tarif tercatat",render:(r)=>currency(r.consultationFee)},{key:"schedules",label:"Jadwal",render:(r)=>(r.schedules??[]).map((s:AnyRow)=>`${["","Sen","Sel","Rab","Kam","Jum","Sab","Min"][s.weekday]} ${s.startTime}-${s.endTime}`).join(" · ") || "Belum diatur"},{key:"isActive",label:"Status",render:(r)=><StatusBadge value={r.isActive ? "AKTIF" : "NONAKTIF"}/>} ]}/></Card></>}
 
-        {view === "reports" && role === "ADMIN" && <ReportPanel reportType={reportType} setReportType={setReportType} reportRows={reportRows} loadReport={loadReport} exportExcel={exportExcel}/>}
+        {view === "reports" && role === "ADMIN" && <ReportPanel/>}
 
         {view === "patients" && role === "DOCTOR" && (
           <>
@@ -781,9 +758,9 @@ export function DashboardApp({ role }: { role: Role }) {
         {view === "patients" && role === "MEDICAL_RECORDS" && <><Heading eyebrow="Patient registry" title="Data Pasien" description="Data identitas pasien yang telah mendaftar."/><SearchBox value={search} onChange={setSearch} placeholder="Cari nama atau kode pasien..."/><Card className="mt-4"><DataTable rows={filteredPatients} columns={[{key:"patientCode",label:"Kode pasien"},{key:"name",label:"Nama pasien"},{key:"gender",label:"Jenis kelamin",render:(r)=>r.gender === "LAKI_LAKI" ? "Laki-laki" : "Perempuan"},{key:"age",label:"Umur"},{key:"phone",label:"Telepon"},{key:"address",label:"Alamat"}]}/></Card></>}
         {view === "services" && role === "MEDICAL_RECORDS" && <><Heading eyebrow="Service records" title="Data Pelayanan" description="Hasil pemeriksaan dan tindakan yang menjadi bagian dari catatan pelayanan."/><Card><DataTable rows={examinations} columns={[{key:"patientCode",label:"Kode pasien"},{key:"patientName",label:"Pasien"},{key:"examinationDate",label:"Tanggal",render:(r)=>dateText(r.examinationDate)},{key:"doctorName",label:"Dokter"},{key:"diagnosis",label:"Diagnosis"},{key:"action",label:"Tindakan"},{key:"therapy",label:"Terapi"}]}/></Card></>}
 
-        {view === "patients" && role === "CLINIC_HEAD" && <ReportPanel reportType="patients" setReportType={setReportType} reportRows={reportRows} loadReport={loadReport} exportExcel={exportExcel} hideSelector/>}
-        {view === "services" && role === "CLINIC_HEAD" && <ReportPanel reportType="services" setReportType={setReportType} reportRows={reportRows} loadReport={loadReport} exportExcel={exportExcel} hideSelector/>}
-        {view === "payments" && role === "CLINIC_HEAD" && <ReportPanel reportType="payments" setReportType={setReportType} reportRows={reportRows} loadReport={loadReport} exportExcel={exportExcel} hideSelector/>}
+        {view === "patients" && role === "CLINIC_HEAD" && <ReportPanel fixedType="patients"/>}
+        {view === "services" && role === "CLINIC_HEAD" && <ReportPanel fixedType="services"/>}
+        {view === "payments" && role === "CLINIC_HEAD" && <ReportPanel fixedType="payments"/>}
         {view === "records" && role === "CLINIC_HEAD" && <HeadMedicalActivitiesPanel prescriptions={prescriptions} referrals={referrals}/>}
         {view === "evaluation" && role === "CLINIC_HEAD" && <EvaluationPanel summary={summary} patients={patients} examinations={examinations} payments={payments} medicalRecords={medicalRecords}/>}
       </main>
@@ -972,11 +949,63 @@ function Overview({ role, summary, patients, queues, registrations, prescription
     </div>
   );
 }
-function ReportPanel({ reportType, setReportType, reportRows, loadReport, exportExcel, hideSelector = false }: { reportType: string; setReportType: (type:string)=>void; reportRows: AnyRow[]; loadReport: (type?:string)=>Promise<void>; exportExcel: ()=>Promise<void>; hideSelector?: boolean }) {
-  const titles: Record<string,string> = { patients:"Laporan Pasien", services:"Laporan Pelayanan", payments:"Laporan Pembayaran", "medical-records":"Laporan Rekam Medis" };
-  const columns = reportRows.length ? Object.keys(reportRows[0]).map((key)=>({key,label:key.replace(/([A-Z])/g," $1").replace(/_/g," ").replace(/^./,(s)=>s.toUpperCase())})) : [];
-  useEffect(() => { void loadReport(reportType); }, [reportType, loadReport]);
-  return <><Heading eyebrow="Clinic reporting" title={titles[reportType] ?? "Laporan Klinik"} description="Data laporan diambil dari database dan dapat diekspor ke Excel." action={<div className="flex gap-2"><Button variant="outline" size="sm" onClick={()=>window.print()}><Printer aria-hidden="true"/> Cetak</Button><Button onClick={exportExcel}><Download aria-hidden="true"/> Export Excel</Button></div>}/>{!hideSelector&&<div className="mb-4 flex flex-wrap gap-2"><select className={`${field} max-w-xs`} value={reportType} onChange={(e)=>{setReportType(e.target.value);void loadReport(e.target.value);}}><option value="patients">Laporan Pasien</option><option value="services">Laporan Pelayanan</option><option value="payments">Laporan Pembayaran</option><option value="medical-records">Laporan Rekam Medis</option></select><Button variant="outline" size="sm" onClick={()=>loadReport()}><RefreshCw aria-hidden="true"/> Muat laporan</Button></div>}<Card className="print-area"><div className="border-b border-slate-100 px-5 py-4"><h3 className="font-extrabold text-slate-900">{titles[reportType]}</h3><p className="mt-1 text-xs text-slate-400">{reportRows.length} baris data</p></div><DataTable rows={reportRows} columns={columns} empty="Belum ada data laporan untuk ditampilkan."/></Card></>;
+function ReportPanel({ fixedType }: { fixedType?: string }) {
+  const titles: Record<string, string> = { patients: "Laporan Pasien", services: "Laporan Pelayanan", payments: "Laporan Pembayaran", "medical-records": "Laporan Rekam Medis" };
+  const [selectedType, setSelectedType] = useState("patients");
+  const reportType = fixedType ?? selectedType;
+  const [revision, setRevision] = useState(0);
+  const [result, setResult] = useState<{ type: string; revision: number; rows?: AnyRow[]; error?: string }>();
+  const current = result?.type === reportType && result.revision === revision ? result : undefined;
+  const rows = current?.rows ?? [];
+  const [exportError, setExportError] = useState("");
+  const columns = rows.length ? Object.keys(rows[0]).map((key) => ({ key, label: key.replace(/([A-Z])/g, " $1").replace(/_/g, " ").replace(/^./, (s) => s.toUpperCase()) })) : [];
+
+  useEffect(() => {
+    const controller = new AbortController();
+    apiFetch<AnyRow[]>(`/reports/${reportType}`, { signal: controller.signal })
+      .then((rows) => { if (!controller.signal.aborted) setResult({ type: reportType, revision, rows }); })
+      .catch((err) => { if (!controller.signal.aborted) setResult({ type: reportType, revision, error: err instanceof Error ? err.message : "Laporan gagal dimuat." }); });
+    return () => controller.abort();
+  }, [reportType, revision]);
+
+  function reload() {
+    setExportError("");
+    setRevision((value) => value + 1);
+  }
+
+  async function exportExcel() {
+    setExportError("");
+    try {
+      const XLSX = await import("xlsx");
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(rows), "Laporan Klinik");
+      XLSX.writeFile(workbook, `laporan-klinik-fenida-${reportType}-${todayJakartaISO()}.xlsx`);
+    } catch {
+      setExportError("Laporan gagal diekspor.");
+    }
+  }
+
+  return <>
+    <Heading eyebrow="Clinic reporting" title={titles[reportType]} description="Data laporan diambil dari database dan dapat diekspor ke Excel." action={<div className="flex gap-2">
+      <Button variant="outline" size="sm" disabled={!rows.length} onClick={() => window.print()}><Printer aria-hidden="true"/> Cetak</Button>
+      <Button disabled={!rows.length} onClick={exportExcel}><Download aria-hidden="true"/> Export Excel</Button>
+    </div>}/>
+    <div className="mb-4 flex flex-wrap gap-2">
+      {!fixedType && <select aria-label="Jenis laporan" className={`${field} max-w-xs`} value={reportType} onChange={(e) => { setSelectedType(e.target.value); reload(); }}>
+        {Object.entries(titles).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+      </select>}
+      <Button variant="outline" size="sm" onClick={reload}><RefreshCw aria-hidden="true"/> Muat laporan</Button>
+    </div>
+    {current?.error && <p role="alert">{current.error}</p>}
+    {exportError && <p role="alert">{exportError}</p>}
+    <Card className="print-area" aria-busy={!current}>
+      <div className="border-b border-slate-100 px-5 py-4"><h3 className="font-extrabold text-slate-900">{titles[reportType]}</h3>
+        {current?.rows && <p className="mt-1 text-xs text-slate-500">{rows.length} baris data</p>}
+        {!current && <p role="status">Memuat laporan...</p>}
+      </div>
+      {current?.rows && <DataTable rows={rows} columns={columns} empty="Belum ada data laporan untuk ditampilkan."/>}
+    </Card>
+  </>;
 }
 
 function RecordsPanel({ records, busy, act }: { records: AnyRow[]; busy: boolean; act: <T>(task:()=>Promise<T>, message:string)=>Promise<void> }) {
