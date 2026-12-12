@@ -66,7 +66,6 @@ export default function LoginPage() {
                 </button>
               </div>
             </div>
-            <p className="text-xs leading-5 text-slate-500">Akses admin, dokter, petugas rekam medis, dan kepala klinik mengikuti peran akun Anda.</p>
             {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
             <Button type="submit" disabled={loading} aria-busy={loading} className="h-12 w-full rounded-2xl text-sm font-semibold">
               {loading ? <><LoaderCircle aria-hidden="true" className="motion-safe:animate-spin" /> Memeriksa akun...</> : <>Masuk <ArrowRight size={18} aria-hidden="true" /></>}
