@@ -56,6 +56,14 @@ integration("Prisma/PostgreSQL preserves API, transactions, dates and access con
     const admin = await login("admin"), medic = await login("doctor"), other = await login("other"), records = await login("records");
     await request("health");
     await request("auth/me", admin);
+    const passwordChange = { currentPassword: "Test-password-123!", newPassword: "Changed-test-password-456!" };
+    await request("auth/password", undefined, "PATCH", passwordChange, 401);
+    await request("auth/password", other, "PATCH", { ...passwordChange, newPassword: "short" }, 400);
+    await request("auth/password", other, "PATCH", { ...passwordChange, currentPassword: "incorrect" }, 400);
+    await request("auth/password", other, "PATCH", passwordChange);
+    await request("auth/login", undefined, "POST", { username: `other-${suffix}`, password: passwordChange.currentPassword }, 401);
+    await request("auth/login", undefined, "POST", { username: `other-${suffix}`, password: passwordChange.newPassword });
+    await login("admin");
     await request("patients", undefined, "GET", undefined, 401);
     await request("payments", medic, "GET", undefined, 403);
     const directory = (await request("public/doctors")).data;

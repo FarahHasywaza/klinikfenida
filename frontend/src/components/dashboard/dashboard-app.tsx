@@ -3,12 +3,12 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { Dialog } from "radix-ui";
+import { Dialog, DropdownMenu } from "radix-ui";
 import {
   Activity, CalendarDays, CheckCircle2, ClipboardList,
   Clock3, Download, FileBarChart2, FileHeart, FileText, LayoutDashboard, LogOut,
   Menu, Pill, Printer, Search, Stethoscope, Users, Wallet, X, RefreshCw,
-  ChevronLeft, ChevronRight, Trash2,
+  ChevronLeft, ChevronRight, ChevronsUpDown, Settings, Trash2,
 } from "lucide-react";
 import { apiFetch, apiPatch, apiPost, clearSession } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
@@ -626,9 +626,30 @@ export function DashboardApp({ role }: { role: Role }) {
           </Button>
         ))}
       </nav>
-      <div className="border-t border-slate-200 p-3">
-        <Button onClick={logout} variant="ghost" className="w-full justify-start rounded-lg px-3"><LogOut aria-hidden="true"/> Keluar</Button>
-      </div>
+      {user && <div className="shrink-0 border-t border-slate-200 p-3">
+        <DropdownMenu.Root modal={false}>
+          <DropdownMenu.Trigger asChild>
+            <Button variant="outline" aria-label={`Menu akun ${user.name}`} className="h-auto min-h-14 w-full justify-start gap-2 rounded-xl px-2 py-2 text-left data-[state=open]:bg-slate-50">
+              <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full bg-blue-50 text-xs font-semibold text-primary">{user.name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("")}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-semibold text-slate-950">{user.name}</span>
+                <span className="block truncate text-xs text-slate-600">{roleMeta[role].title}</span>
+              </span>
+              <ChevronsUpDown aria-hidden="true" className="size-4 shrink-0 text-slate-500"/>
+            </Button>
+          </DropdownMenu.Trigger>
+          <DropdownMenu.Content side="top" align="start" sideOffset={6} className="z-[60] w-[var(--radix-dropdown-menu-trigger-width)] rounded-xl border border-slate-200 bg-white p-1 shadow-lg">
+            <DropdownMenu.Label className="px-2 py-2 text-xs text-slate-600 [overflow-wrap:anywhere]">Nama pengguna: {user.username}</DropdownMenu.Label>
+            <DropdownMenu.Item onSelect={() => { setMobileMenu(false); router.push("/pengaturan-akun"); }} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-2 text-sm font-medium text-slate-800 outline-none data-highlighted:bg-slate-100">
+              <Settings aria-hidden="true" className="size-4 shrink-0"/> Pengaturan akun
+            </DropdownMenu.Item>
+            <DropdownMenu.Separator className="my-1 h-px bg-slate-200"/>
+            <DropdownMenu.Item onSelect={logout} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-2 text-sm font-medium text-rose-700 outline-none data-highlighted:bg-rose-50">
+              <LogOut aria-hidden="true" className="size-4 shrink-0"/> Keluar
+            </DropdownMenu.Item>
+          </DropdownMenu.Content>
+        </DropdownMenu.Root>
+      </div>}
     </>
   );
 
@@ -650,12 +671,6 @@ export function DashboardApp({ role }: { role: Role }) {
           <h1 className="min-w-0 truncate text-base font-semibold text-slate-950 sm:text-lg">{title}</h1>
           <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-3">
             <Button onClick={refresh} disabled={loading} variant="ghost" size="icon-sm" aria-label="Muat ulang data" title="Muat ulang data"><RefreshCw aria-hidden="true"/></Button>
-            {user && (
-              <div className="flex items-center gap-2">
-                <span aria-hidden="true" className="grid size-8 place-items-center rounded-full bg-blue-50 text-xs font-semibold text-primary">{user.name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("")}</span>
-                <span className="sr-only sm:not-sr-only sm:max-w-36 sm:truncate sm:text-sm sm:font-medium">{user.name}</span>
-              </div>
-            )}
           </div>
         </header>
         <main className="mx-auto max-w-[1500px] p-4 sm:p-6">
